@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动图标前景：青绿底上的上升折线（描边线性风格）。
+     108dp viewport，图形收缩在中心安全区内，避免被各厂商圆形/水滴遮罩裁切。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- 底部刻度线（半透明白） -->
+    <path
+        android:pathData="M30,88 L90,88"
+        android:strokeWidth="4"
+        android:strokeColor="#D9FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- 上升折线 -->
+    <path
+        android:pathData="M33,76 L50,60 L63,68 L86,42"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <!-- 端点高亮圆点 -->
+    <path
+        android:pathData="M86,42 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0"
+        android:fillColor="#FFFFFFFF" />
+</vector>

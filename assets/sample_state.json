@@ -1,0 +1,1620 @@
+{
+  "version": 1,
+  "ledger": "默认账本",
+  "ledgers": [
+    {
+      "id": "default",
+      "name": "默认账本",
+      "icon": "svg:book"
+    },
+    {
+      "id": "travel",
+      "name": "旅行账本",
+      "icon": "svg:plane",
+      "closed": true
+    }
+  ],
+  "categories": [
+    {
+      "id": "food",
+      "name": "餐饮",
+      "icon": "lbadge:🍽️:#D9E9FB",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": null
+    },
+    {
+      "id": "food_break",
+      "name": "早餐",
+      "icon": "lbadge:🍜:#E4E9EE",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "food"
+    },
+    {
+      "id": "transport",
+      "name": "交通",
+      "icon": "lbadge:🚌:#F2E4D8",
+      "type": "expense",
+      "color": "#E8590C",
+      "parentId": null
+    },
+    {
+      "id": "shopping",
+      "name": "购物",
+      "icon": "lbadge:🛍️:#FFE0E0",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": null
+    },
+    {
+      "id": "salary",
+      "name": "工资",
+      "icon": "lbadge:💰:#E7F4CE",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": null
+    },
+    {
+      "id": "refund",
+      "name": "退款",
+      "icon": "lbadge:↩️:#F2E4D8",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": null
+    },
+    {
+      "id": "other_i",
+      "name": "其他",
+      "icon": "lbadge:📌:#F0DBFA",
+      "type": "income",
+      "color": "#34A853",
+      "parentId": null
+    },
+    {
+      "id": "transfer",
+      "name": "转账",
+      "icon": "lbadge:💳:#F2E4D8",
+      "type": "transfer",
+      "color": "#7C8DB5",
+      "parentId": null
+    },
+    {
+      "id": "food_lunch",
+      "name": "午餐",
+      "icon": "lbadge:🍱:#FFE0E0",
+      "color": "#E5484D",
+      "parentId": "food",
+      "type": "expense"
+    },
+    {
+      "id": "food_dinner",
+      "name": "晚餐",
+      "icon": "lbadge:🍽️:#F2E4D8",
+      "color": "#E5484D",
+      "parentId": "food",
+      "type": "expense"
+    },
+    {
+      "id": "food_coffee",
+      "name": "咖啡",
+      "icon": "lbadge:☕:#E4E9EE",
+      "color": "#E5484D",
+      "parentId": "food",
+      "type": "expense"
+    },
+    {
+      "id": "transport_metro",
+      "name": "地铁",
+      "icon": "lbadge:🚇:#D6F0F0",
+      "color": "#E8590C",
+      "parentId": "transport",
+      "type": "expense"
+    },
+    {
+      "id": "transport_bus",
+      "name": "公交",
+      "icon": "lbadge:🚌:#F0DBFA",
+      "color": "#E8590C",
+      "parentId": "transport",
+      "type": "expense"
+    },
+    {
+      "id": "transport_taxi",
+      "name": "打车",
+      "icon": "lbadge:🚕:#E7F4CE",
+      "color": "#FF3B30",
+      "parentId": "transport",
+      "type": "expense"
+    },
+    {
+      "id": "shopping_daily",
+      "name": "日用",
+      "icon": "lbadge:🧻:#E2DDFB",
+      "color": "#F06554",
+      "parentId": "shopping",
+      "type": "expense"
+    },
+    {
+      "id": "shopping_clothes",
+      "name": "服饰",
+      "icon": "lbadge:👕:#E7F4CE",
+      "color": "#D6336C",
+      "parentId": "shopping",
+      "type": "expense"
+    },
+    {
+      "id": "shopping_digital",
+      "name": "数码",
+      "icon": "lbadge:📱:#FFEAD0",
+      "color": "#E03131",
+      "parentId": "shopping",
+      "type": "expense"
+    },
+    {
+      "id": "shopping_market",
+      "name": "超市",
+      "icon": "lbadge:👕:#FFEAD0",
+      "color": "#D9480F",
+      "parentId": "shopping",
+      "type": "expense"
+    },
+    {
+      "id": "fun",
+      "name": "娱乐",
+      "icon": "lbadge:🎬:#E7F4CE",
+      "color": "#E64980",
+      "parentId": null,
+      "type": "expense"
+    },
+    {
+      "id": "house",
+      "name": "居家",
+      "icon": "lbadge:🏠:#D6F0F0",
+      "color": "#F06554",
+      "parentId": null,
+      "type": "expense"
+    },
+    {
+      "id": "comm",
+      "name": "通讯",
+      "icon": "lbadge:📱:#FFEAD0",
+      "color": "#E03131",
+      "parentId": null,
+      "type": "expense"
+    },
+    {
+      "id": "medical",
+      "name": "医疗",
+      "icon": "lbadge:🏥:#F0DBFA",
+      "color": "#EB5757",
+      "parentId": null,
+      "type": "expense"
+    },
+    {
+      "id": "edu",
+      "name": "教育",
+      "icon": "lbadge:🎓:#FFEAD0",
+      "color": "#C92A2A",
+      "parentId": null,
+      "type": "expense"
+    },
+    {
+      "id": "fun_movie",
+      "name": "电影",
+      "icon": "lbadge:🎬:#FFE0E0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "fun"
+    },
+    {
+      "id": "fun_ktv",
+      "name": "KTV",
+      "icon": "lbadge:🎤:#D6F0F0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "fun"
+    },
+    {
+      "id": "fun_game",
+      "name": "游戏",
+      "icon": "lbadge:🎮:#E7F4CE",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "fun"
+    },
+    {
+      "id": "fun_show",
+      "name": "演唱会",
+      "icon": "lbadge:🎬:#FFEAD0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "fun"
+    },
+    {
+      "id": "fun_vip",
+      "name": "会员订阅",
+      "icon": "lbadge:🎬:#FFEAD0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "fun"
+    },
+    {
+      "id": "house_rent",
+      "name": "房租",
+      "icon": "lbadge:🏠:#D8F0E2",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "house_water",
+      "name": "水费",
+      "icon": "lbadge:💧:#FFEAD0",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "house_elec",
+      "name": "电费",
+      "icon": "lbadge:⚡:#F0DBFA",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "house_gas",
+      "name": "燃气",
+      "icon": "lbadge:🏠:#FFEAD0",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "house_fee",
+      "name": "物业费",
+      "icon": "lbadge:🏢:#F0DBFA",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "house_clean",
+      "name": "家政",
+      "icon": "lbadge:🧹:#D6F0F0",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "house"
+    },
+    {
+      "id": "comm_phone",
+      "name": "话费",
+      "icon": "lbadge:📱:#FFE0E0",
+      "type": "expense",
+      "color": "#E03131",
+      "parentId": "comm"
+    },
+    {
+      "id": "comm_net",
+      "name": "宽带",
+      "icon": "lbadge:📶:#FFEAD0",
+      "type": "expense",
+      "color": "#E03131",
+      "parentId": "comm"
+    },
+    {
+      "id": "comm_data",
+      "name": "流量",
+      "icon": "lbadge:📡:#F2E4D8",
+      "type": "expense",
+      "color": "#E03131",
+      "parentId": "comm"
+    },
+    {
+      "id": "medical_reg",
+      "name": "挂号",
+      "icon": "lbadge:🏥:#D6F0F0",
+      "type": "expense",
+      "color": "#EB5757",
+      "parentId": "medical"
+    },
+    {
+      "id": "medical_drug",
+      "name": "药品",
+      "icon": "lbadge:💊:#D9E9FB",
+      "type": "expense",
+      "color": "#EB5757",
+      "parentId": "medical"
+    },
+    {
+      "id": "medical_check",
+      "name": "体检",
+      "icon": "lbadge:📋:#D6F0F0",
+      "type": "expense",
+      "color": "#EB5757",
+      "parentId": "medical"
+    },
+    {
+      "id": "medical_dental",
+      "name": "牙科",
+      "icon": "lbadge:🦷:#F0DBFA",
+      "type": "expense",
+      "color": "#EB5757",
+      "parentId": "medical"
+    },
+    {
+      "id": "edu_tuition",
+      "name": "学费",
+      "icon": "lbadge:🎓:#E2DDFB",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "edu"
+    },
+    {
+      "id": "edu_train",
+      "name": "培训",
+      "icon": "lbadge:📖:#FFE0E0",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "edu"
+    },
+    {
+      "id": "edu_book",
+      "name": "书籍",
+      "icon": "lbadge:📚:#E7F4CE",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "edu"
+    },
+    {
+      "id": "edu_exam",
+      "name": "考试",
+      "icon": "lbadge:📝:#D9E9FB",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "edu"
+    },
+    {
+      "id": "pet",
+      "name": "宠物",
+      "icon": "lbadge:🐶:#D6F0F0",
+      "type": "expense",
+      "color": "#E17C5C",
+      "parentId": null
+    },
+    {
+      "id": "pet_food",
+      "name": "宠物粮食",
+      "icon": "lbadge:🐶:#D9E9FB",
+      "type": "expense",
+      "color": "#E17C5C",
+      "parentId": "pet"
+    },
+    {
+      "id": "pet_supply",
+      "name": "宠物用品",
+      "icon": "lbadge:🐾:#F2E4D8",
+      "type": "expense",
+      "color": "#E17C5C",
+      "parentId": "pet"
+    },
+    {
+      "id": "pet_medical",
+      "name": "宠物医疗",
+      "icon": "lbadge:🏥:#FFEAD0",
+      "type": "expense",
+      "color": "#E17C5C",
+      "parentId": "pet"
+    },
+    {
+      "id": "pet_beauty",
+      "name": "宠物美容",
+      "icon": "lbadge:🐶:#D8F0E2",
+      "type": "expense",
+      "color": "#E17C5C",
+      "parentId": "pet"
+    },
+    {
+      "id": "travel",
+      "name": "旅行",
+      "icon": "lbadge:✈️:#E7F4CE",
+      "type": "expense",
+      "color": "#F76707",
+      "parentId": null
+    },
+    {
+      "id": "travel_flight",
+      "name": "机票",
+      "icon": "lbadge:🎫:#FFF3CE",
+      "type": "expense",
+      "color": "#F76707",
+      "parentId": "travel"
+    },
+    {
+      "id": "travel_hotel",
+      "name": "酒店",
+      "icon": "lbadge:🏨:#FFEAD0",
+      "type": "expense",
+      "color": "#F76707",
+      "parentId": "travel"
+    },
+    {
+      "id": "travel_ticket",
+      "name": "门票",
+      "icon": "lbadge:🎫:#FFE0E0",
+      "type": "expense",
+      "color": "#F76707",
+      "parentId": "travel"
+    },
+    {
+      "id": "travel_transit",
+      "name": "旅行交通",
+      "icon": "lbadge:🚌:#FFEAD0",
+      "type": "expense",
+      "color": "#F76707",
+      "parentId": "travel"
+    },
+    {
+      "id": "sports",
+      "name": "运动",
+      "icon": "lbadge:🏋️:#D8F0E2",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": null
+    },
+    {
+      "id": "sports_gym",
+      "name": "健身",
+      "icon": "lbadge:🏋️:#FFF3CE",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": "sports"
+    },
+    {
+      "id": "sports_gear",
+      "name": "运动装备",
+      "icon": "lbadge:🏀:#F2E4D8",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": "sports"
+    },
+    {
+      "id": "sports_ball",
+      "name": "球类",
+      "icon": "lbadge:🏀:#FFE0E0",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": "sports"
+    },
+    {
+      "id": "sports_swim",
+      "name": "游泳",
+      "icon": "lbadge:🏊:#E2DDFB",
+      "type": "expense",
+      "color": "#D9480F",
+      "parentId": "sports"
+    },
+    {
+      "id": "social",
+      "name": "人情社交",
+      "icon": "lbadge:🧧:#FFEAD0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": null
+    },
+    {
+      "id": "social_redpacket",
+      "name": "红包",
+      "icon": "lbadge:🧧:#E2DDFB",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "social"
+    },
+    {
+      "id": "social_gift",
+      "name": "礼物",
+      "icon": "lbadge:🎁:#FFEAD0",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "social"
+    },
+    {
+      "id": "social_treat",
+      "name": "请客",
+      "icon": "lbadge:🍽️:#E7F4CE",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "social"
+    },
+    {
+      "id": "beauty",
+      "name": "美容",
+      "icon": "lbadge:✂️:#E4E9EE",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": null
+    },
+    {
+      "id": "beauty_skin",
+      "name": "护肤",
+      "icon": "lbadge:🧴:#F0DBFA",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": "beauty"
+    },
+    {
+      "id": "beauty_hair",
+      "name": "美发",
+      "icon": "lbadge:💇:#E7F4CE",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": "beauty"
+    },
+    {
+      "id": "beauty_makeup",
+      "name": "美妆",
+      "icon": "lbadge:💄:#FFE0E0",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": "beauty"
+    },
+    {
+      "id": "beauty_nail",
+      "name": "美甲",
+      "icon": "lbadge:💅:#D8F0E2",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": "beauty"
+    },
+    {
+      "id": "smoke",
+      "name": "烟酒",
+      "icon": "lbadge:🚬:#E2DDFB",
+      "type": "expense",
+      "color": "#B3261E",
+      "parentId": null
+    },
+    {
+      "id": "smoke_cigarette",
+      "name": "香烟",
+      "icon": "lbadge:🚬:#FFF3CE",
+      "type": "expense",
+      "color": "#B3261E",
+      "parentId": "smoke"
+    },
+    {
+      "id": "smoke_wine",
+      "name": "酒水",
+      "icon": "lbadge:🍺:#D9E9FB",
+      "type": "expense",
+      "color": "#B3261E",
+      "parentId": "smoke"
+    },
+    {
+      "id": "office",
+      "name": "办公",
+      "icon": "lbadge:✏️:#D9E9FB",
+      "type": "expense",
+      "color": "#C2410C",
+      "parentId": null
+    },
+    {
+      "id": "office_supply",
+      "name": "办公用品",
+      "icon": "lbadge:📎:#E4E9EE",
+      "type": "expense",
+      "color": "#C2410C",
+      "parentId": "office"
+    },
+    {
+      "id": "office_print",
+      "name": "打印",
+      "icon": "lbadge:🖨️:#FFEAD0",
+      "type": "expense",
+      "color": "#C2410C",
+      "parentId": "office"
+    },
+    {
+      "id": "office_express",
+      "name": "快递",
+      "icon": "lbadge:🚚:#E7F4CE",
+      "type": "expense",
+      "color": "#E8590C",
+      "parentId": "office"
+    },
+    {
+      "id": "invest",
+      "name": "投资理财",
+      "icon": "lbadge:📈:#E7F4CE",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": null
+    },
+    {
+      "id": "invest_fund",
+      "name": "基金",
+      "icon": "lbadge:📈:#E2DDFB",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "invest"
+    },
+    {
+      "id": "invest_stock",
+      "name": "股票",
+      "icon": "lbadge:📊:#E2DDFB",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "invest"
+    },
+    {
+      "id": "invest_insurance",
+      "name": "保险",
+      "icon": "lbadge:🛡️:#FFE0E0",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "invest"
+    },
+    {
+      "id": "invest_wealth",
+      "name": "理财",
+      "icon": "lbadge:💹:#FFE0E0",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "invest"
+    },
+    {
+      "id": "r_母婴",
+      "name": "母婴",
+      "icon": "lbadge:🍼:#E4E9EE",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": null
+    },
+    {
+      "id": "r_母婴_1",
+      "name": "奶粉",
+      "icon": "lbadge:🍼:#E7F4CE",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": "r_母婴"
+    },
+    {
+      "id": "r_母婴_2",
+      "name": "尿布",
+      "icon": "lbadge:🧷:#FFE0E0",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": "r_母婴"
+    },
+    {
+      "id": "r_母婴_3",
+      "name": "玩具",
+      "icon": "lbadge:🧸:#F2E4D8",
+      "type": "expense",
+      "color": "#E64980",
+      "parentId": "r_母婴"
+    },
+    {
+      "id": "r_母婴_4",
+      "name": "童装",
+      "icon": "lbadge:👶:#FFE0E0",
+      "type": "expense",
+      "color": "#D6336C",
+      "parentId": "r_母婴"
+    },
+    {
+      "id": "r_汽车",
+      "name": "汽车",
+      "icon": "lbadge:🚗:#FFEAD0",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": null
+    },
+    {
+      "id": "r_汽车_1",
+      "name": "加油",
+      "icon": "lbadge:⛽:#FFEAD0",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": "r_汽车"
+    },
+    {
+      "id": "r_汽车_2",
+      "name": "保养",
+      "icon": "lbadge:🔧:#D9E9FB",
+      "type": "expense",
+      "color": "#BF1E2E",
+      "parentId": "r_汽车"
+    },
+    {
+      "id": "r_汽车_3",
+      "name": "停车",
+      "icon": "lbadge:🅿️:#D9E9FB",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": "r_汽车"
+    },
+    {
+      "id": "r_汽车_4",
+      "name": "洗车",
+      "icon": "lbadge:🚿:#E4E9EE",
+      "type": "expense",
+      "color": "#FF3B30",
+      "parentId": "r_汽车"
+    },
+    {
+      "id": "r_水果零食",
+      "name": "水果零食",
+      "icon": "lbadge:🍎:#D6F0F0",
+      "type": "expense",
+      "color": "#FA5252",
+      "parentId": null
+    },
+    {
+      "id": "r_水果零食_1",
+      "name": "水果",
+      "icon": "lbadge:🍎:#F0DBFA",
+      "type": "expense",
+      "color": "#FA5252",
+      "parentId": "r_水果零食"
+    },
+    {
+      "id": "r_水果零食_2",
+      "name": "零食",
+      "icon": "lbadge:🍿:#FBDCEC",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": "r_水果零食"
+    },
+    {
+      "id": "r_水果零食_3",
+      "name": "坚果",
+      "icon": "lbadge:🌰:#F2E4D8",
+      "type": "expense",
+      "color": "#FA5252",
+      "parentId": "r_水果零食"
+    },
+    {
+      "id": "r_学习进修",
+      "name": "学习进修",
+      "icon": "lbadge:🎓:#D6F0F0",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": null
+    },
+    {
+      "id": "r_学习进修_1",
+      "name": "网课",
+      "icon": "lbadge:💻:#FFEAD0",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "r_学习进修"
+    },
+    {
+      "id": "r_居家维修",
+      "name": "居家维修",
+      "icon": "lbadge:🔧:#E4E9EE",
+      "type": "expense",
+      "color": "#BF1E2E",
+      "parentId": null
+    },
+    {
+      "id": "r_居家维修_1",
+      "name": "家电维修",
+      "icon": "lbadge:🔧:#D6F0F0",
+      "type": "expense",
+      "color": "#BF1E2E",
+      "parentId": "r_居家维修"
+    },
+    {
+      "id": "r_居家维修_2",
+      "name": "房屋装修",
+      "icon": "lbadge:🏠:#FBDCEC",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "r_居家维修"
+    },
+    {
+      "id": "r_居家维修_3",
+      "name": "保洁",
+      "icon": "lbadge:🧹:#F0DBFA",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": "r_居家维修"
+    },
+    {
+      "id": "r_公益捐赠",
+      "name": "公益捐赠",
+      "icon": "lbadge:❤️:#F2E4D8",
+      "type": "expense",
+      "color": "#F03E3E",
+      "parentId": null
+    },
+    {
+      "id": "r_公益捐赠_1",
+      "name": "捐款",
+      "icon": "lbadge:💝:#D9E9FB",
+      "type": "expense",
+      "color": "#F03E3E",
+      "parentId": "r_公益捐赠"
+    },
+    {
+      "id": "r_公益捐赠_2",
+      "name": "助学",
+      "icon": "lbadge:🎓:#FBDCEC",
+      "type": "expense",
+      "color": "#C92A2A",
+      "parentId": "r_公益捐赠"
+    },
+    {
+      "id": "salary_677",
+      "name": "基本工资",
+      "icon": "lbadge:💰:#FFEAD0",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": "salary"
+    },
+    {
+      "id": "salary_902",
+      "name": "奖金",
+      "icon": "lbadge:🎁:#E2DDFB",
+      "type": "income",
+      "color": "#37B24D",
+      "parentId": "salary"
+    },
+    {
+      "id": "salary_347",
+      "name": "加班费",
+      "icon": "lbadge:⏰:#FFE0E0",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": "salary"
+    },
+    {
+      "id": "salary_551",
+      "name": "补贴",
+      "icon": "lbadge:💵:#E2DDFB",
+      "type": "income",
+      "color": "#40C057",
+      "parentId": "salary"
+    },
+    {
+      "id": "refund_343",
+      "name": "购物退款",
+      "icon": "lbadge:↩️:#F2E4D8",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": "refund"
+    },
+    {
+      "id": "refund_821",
+      "name": "订单退款",
+      "icon": "lbadge:↩️:#D6F0F0",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": "refund"
+    },
+    {
+      "id": "refund_158",
+      "name": "退货款",
+      "icon": "lbadge:↩️:#E2DDFB",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": "refund"
+    },
+    {
+      "id": "other_i_678",
+      "name": "意外所得",
+      "icon": "lbadge:🎁:#F2E4D8",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": "other_i"
+    },
+    {
+      "id": "other_i_962",
+      "name": "二手转卖",
+      "icon": "lbadge:👕:#FFEAD0",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": "other_i"
+    },
+    {
+      "id": "r_兼职收入",
+      "name": "兼职收入",
+      "icon": "lbadge:💼:#E4E9EE",
+      "type": "income",
+      "color": "#2B8A3E",
+      "parentId": null
+    },
+    {
+      "id": "r_兼职收入_1",
+      "name": "副业",
+      "icon": "lbadge:🛠️:#E7F4CE",
+      "type": "income",
+      "color": "#2B8A3E",
+      "parentId": "r_兼职收入"
+    },
+    {
+      "id": "r_兼职收入_2",
+      "name": "零工",
+      "icon": "lbadge:💼:#E2DDFB",
+      "type": "income",
+      "color": "#2B8A3E",
+      "parentId": "r_兼职收入"
+    },
+    {
+      "id": "r_兼职收入_3",
+      "name": "稿费",
+      "icon": "lbadge:✍️:#FFF3CE",
+      "type": "income",
+      "color": "#2B8A3E",
+      "parentId": "r_兼职收入"
+    },
+    {
+      "id": "r_理财收益",
+      "name": "理财收益",
+      "icon": "lbadge:📈:#D8F0E2",
+      "type": "income",
+      "color": "#2F9E44",
+      "parentId": null
+    },
+    {
+      "id": "r_理财收益_1",
+      "name": "基金收益",
+      "icon": "lbadge:📈:#E4E9EE",
+      "type": "income",
+      "color": "#2F9E44",
+      "parentId": "r_理财收益"
+    },
+    {
+      "id": "r_理财收益_2",
+      "name": "股票收益",
+      "icon": "lbadge:📈:#E4E9EE",
+      "type": "income",
+      "color": "#2F9E44",
+      "parentId": "r_理财收益"
+    },
+    {
+      "id": "r_理财收益_3",
+      "name": "利息",
+      "icon": "lbadge:💰:#D9E9FB",
+      "type": "income",
+      "color": "#2F9E44",
+      "parentId": "r_理财收益"
+    },
+    {
+      "id": "r_租金收入",
+      "name": "租金收入",
+      "icon": "lbadge:🏠:#FBDCEC",
+      "type": "income",
+      "color": "#37B24D",
+      "parentId": null
+    },
+    {
+      "id": "r_租金收入_1",
+      "name": "房屋租金",
+      "icon": "lbadge:🏠:#D9E9FB",
+      "type": "income",
+      "color": "#37B24D",
+      "parentId": "r_租金收入"
+    },
+    {
+      "id": "r_租金收入_2",
+      "name": "车位租金",
+      "icon": "lbadge:⛽:#FFEAD0",
+      "type": "income",
+      "color": "#2F9E44",
+      "parentId": "r_租金收入"
+    },
+    {
+      "id": "r_红包礼金",
+      "name": "红包礼金",
+      "icon": "lbadge:🧧:#F0DBFA",
+      "type": "income",
+      "color": "#34C759",
+      "parentId": null
+    },
+    {
+      "id": "r_红包礼金_1",
+      "name": "红包",
+      "icon": "lbadge:🧧:#E2DDFB",
+      "type": "income",
+      "color": "#34C759",
+      "parentId": "r_红包礼金"
+    },
+    {
+      "id": "r_红包礼金_2",
+      "name": "礼金",
+      "icon": "lbadge:💰:#FFEAD0",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": "r_红包礼金"
+    },
+    {
+      "id": "r_报销款",
+      "name": "报销款",
+      "icon": "lbadge:🧾:#E4E9EE",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": null
+    },
+    {
+      "id": "r_报销款_1",
+      "name": "差旅报销",
+      "icon": "lbadge:🧾:#D9E9FB",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": "r_报销款"
+    },
+    {
+      "id": "r_报销款_2",
+      "name": "医疗费用报销",
+      "icon": "lbadge:🧾:#F2E4D8",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": "r_报销款"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "cmb",
+      "name": "招商银行",
+      "type": "fund",
+      "icon": "assets/icons/bank_zhaoshang.webp",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 125000.5
+        }
+      ],
+      "currency": "CNY",
+      "balance": 125000.5
+    },
+    {
+      "id": "hsbc",
+      "name": "汇丰香港",
+      "type": "fund",
+      "icon": "assets/icons/bank_huifeng.webp",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": 58200.75
+        },
+        {
+          "code": "CNY",
+          "balance": 12000
+        }
+      ],
+      "currency": "HKD",
+      "balance": 58200.75
+    },
+    {
+      "id": "alipay",
+      "name": "支付宝",
+      "type": "fund",
+      "icon": "assets/icons/app_alipay.webp",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 3280.4
+        }
+      ],
+      "currency": "CNY",
+      "balance": 3280.4
+    },
+    {
+      "id": "paypal",
+      "name": "PayPal",
+      "type": "fund",
+      "icon": "assets/icons/app_paypal.webp",
+      "subs": [
+        {
+          "code": "USD",
+          "balance": 1200
+        }
+      ],
+      "currency": "USD",
+      "balance": 1200,
+      "rates": {
+        "USD": 6.9
+      }
+    },
+    {
+      "id": "pulse",
+      "name": "汇丰 Pulse 信用卡",
+      "type": "credit",
+      "icon": "assets/icons/bank_huifeng.webp",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": -12800
+        },
+        {
+          "code": "CNY",
+          "balance": -3200
+        }
+      ],
+      "limits": {
+        "HKD": 60000,
+        "CNY": 20000
+      },
+      "limitGroup": "Pulse 组",
+      "currency": "HKD",
+      "balance": -12800,
+      "billDay": 10,
+      "dueDay": 25
+    },
+    {
+      "id": "cncbi",
+      "name": "信银国际信用卡",
+      "type": "credit",
+      "icon": "assets/icons/bank_zhongxinguoji.webp",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": -4600
+        }
+      ],
+      "limits": {
+        "HKD": 60000
+      },
+      "limitGroup": "Pulse 组",
+      "currency": "HKD",
+      "balance": -4600,
+      "billDay": 12,
+      "dueDay": 27
+    },
+    {
+      "id": "rc",
+      "name": "Reward+",
+      "type": "rc",
+      "icon": "assets/icons/app_hsbcrewards.webp",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 1280
+        }
+      ],
+      "currency": "CNY",
+      "balance": 1280
+    },
+    {
+      "id": "hiddenacc",
+      "name": "隐藏账户",
+      "type": "fund",
+      "hidden": true,
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 9999
+        }
+      ],
+      "currency": "CNY",
+      "balance": 9999
+    },
+    {
+      "id": "recv",
+      "name": "借给同事",
+      "type": "receivable",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 800
+        }
+      ],
+      "currency": "CNY",
+      "balance": 800,
+      "dueDate": "2026-11-05"
+    },
+    {
+      "id": "payable",
+      "name": "待付房租",
+      "type": "payable",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": -1500
+        }
+      ],
+      "currency": "CNY",
+      "balance": -1500,
+      "dueDate": "2026-12-05"
+    }
+  ],
+  "records": [
+    {
+      "id": "r001",
+      "type": "expense",
+      "amount": 32.5,
+      "currency": "CNY",
+      "catId": "food_break",
+      "accountId": "alipay",
+      "note": "早餐",
+      "date": "2026-11-26T08:12",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_work"
+      ]
+    },
+    {
+      "id": "r002",
+      "type": "expense",
+      "amount": 18,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "alipay",
+      "note": "生椰拿铁",
+      "date": "2026-11-25T15:40",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r003",
+      "type": "expense",
+      "amount": 25.6,
+      "currency": "USD",
+      "catId": "shopping",
+      "accountId": "paypal",
+      "note": "Amazon 耳机",
+      "date": "2026-11-20T21:03",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_us"
+      ]
+    },
+    {
+      "id": "r004",
+      "type": "expense",
+      "amount": 128,
+      "currency": "HKD",
+      "catId": "transport",
+      "accountId": "pulse",
+      "note": "八达通充值",
+      "date": "2026-11-18T09:30",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r005",
+      "type": "income",
+      "amount": 18500,
+      "currency": "CNY",
+      "catId": "salary",
+      "accountId": "cmb",
+      "note": "11 月工资",
+      "date": "2026-11-10T10:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r006",
+      "type": "transfer",
+      "amount": 5000,
+      "currency": "CNY",
+      "accountId": "cmb",
+      "toAccountId": "hsbc",
+      "fee": 25,
+      "feeIncluded": false,
+      "note": "跨境汇款到香港",
+      "date": "2026-11-08T14:20",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_cross"
+      ],
+      "extra": {
+        "xborder": true
+      }
+    },
+    {
+      "id": "r007",
+      "type": "transfer",
+      "amount": 300,
+      "currency": "USD",
+      "accountId": "paypal",
+      "toAccountId": "hsbc",
+      "toCurrency": "HKD",
+      "toAmount": 2330,
+      "toAmountManual": true,
+      "note": "美元转港币",
+      "date": "2026-11-06T11:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r008",
+      "type": "expense",
+      "amount": 899,
+      "currency": "CNY",
+      "catId": "shopping",
+      "accountId": "alipay",
+      "note": "运动鞋",
+      "date": "2026-11-03T19:11",
+      "ledger": "默认账本",
+      "refunded": true,
+      "refundStatus": "done"
+    },
+    {
+      "id": "r009",
+      "type": "income",
+      "amount": 899,
+      "currency": "CNY",
+      "catId": "refund",
+      "accountId": "alipay",
+      "note": "退款 · 运动鞋",
+      "date": "2026-11-04T10:00",
+      "ledger": "默认账本",
+      "linkId": "r008"
+    },
+    {
+      "id": "r010",
+      "type": "expense",
+      "amount": 3200,
+      "currency": "CNY",
+      "catId": "shopping",
+      "accountId": "pulse",
+      "note": "不计收支的调账",
+      "date": "2026-11-02T10:00",
+      "ledger": "默认账本",
+      "excludeFromStats": true,
+      "excludeFromBudget": true,
+      "extra": {
+        "adjustment": true
+      }
+    },
+    {
+      "id": "r011",
+      "type": "expense",
+      "amount": 600,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "聚餐不打折",
+      "date": "2026-11-01T20:00",
+      "ledger": "默认账本",
+      "excludeFromBudget": true
+    },
+    {
+      "id": "r012",
+      "type": "expense",
+      "amount": 1200,
+      "currency": "JPY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "东京拉面（历史币种）",
+      "date": "2026-10-21T18:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r013",
+      "type": "expense",
+      "amount": 2100,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "10 月聚餐",
+      "date": "2026-10-15T12:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r014",
+      "type": "expense",
+      "amount": 480,
+      "currency": "HKD",
+      "catId": "food",
+      "accountId": "hsbc",
+      "note": "香港茶餐厅",
+      "date": "2026-09-28T13:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r015",
+      "type": "expense",
+      "amount": 999,
+      "currency": "CNY",
+      "catId": "transport",
+      "accountId": "alipay",
+      "note": "旅行账本里的机票",
+      "date": "2026-11-05T09:00",
+      "ledger": "旅行账本"
+    },
+    {
+      "id": "r016",
+      "type": "transfer",
+      "amount": 1500,
+      "currency": "CNY",
+      "accountId": "cmb",
+      "toAccountId": "pulse",
+      "note": "还信用卡",
+      "date": "2026-11-24T09:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r_sal09",
+      "type": "income",
+      "amount": 18500,
+      "currency": "CNY",
+      "catId": "salary",
+      "accountId": "cmb",
+      "note": "9 月工资",
+      "date": "2026-09-15T10:00",
+      "ledger": "默认账本",
+      "tagIds": []
+    },
+    {
+      "id": "r_sal10",
+      "type": "income",
+      "amount": 18500,
+      "currency": "CNY",
+      "catId": "salary",
+      "accountId": "cmb",
+      "note": "10 月工资",
+      "date": "2026-10-15T10:00",
+      "ledger": "默认账本",
+      "tagIds": []
+    },
+    {
+      "id": "r_rent10",
+      "type": "expense",
+      "amount": 6500,
+      "currency": "CNY",
+      "catId": "house",
+      "accountId": "cmb",
+      "note": "房租",
+      "date": "2026-10-05T09:00",
+      "ledger": "默认账本",
+      "tagIds": []
+    },
+    {
+      "id": "r_rent09",
+      "type": "expense",
+      "amount": 6500,
+      "currency": "CNY",
+      "catId": "house",
+      "accountId": "cmb",
+      "note": "房租",
+      "date": "2026-09-05T09:00",
+      "ledger": "默认账本",
+      "tagIds": []
+    }
+  ],
+  "templates": [],
+  "combos": [],
+  "periodic": [],
+  "periodicBills": [],
+  "budget": {
+    "enabled": true,
+    "monthly": 8000
+  },
+  "hideAmounts": false,
+  "theme": "light",
+  "settings": {
+    "precisionMinute": true,
+    "weekStart": 1,
+    "password": false,
+    "faceId": false,
+    "pin": "",
+    "autoBackup": true,
+    "remind": false,
+    "budgetEnabled": true,
+    "ledgerEnabled": true,
+    "savingEnabled": true,
+    "assetsEnabled": true,
+    "language": "zh-Hans",
+    "defaultStatPeriod": "month",
+    "chartColors": true,
+    "pctDecimals": true,
+    "baseCurrency": "CNY",
+    "rates": {
+      "HKD": 0.8512
+    },
+    "autoRateEnabled": true,
+    "autoRates": {
+      "at": "2026-11-27",
+      "from": "2026-11-27",
+      "rates": {
+        "USD": 6.715
+      }
+    },
+    "categoryBudgetEnabled": true,
+    "accentColor": "#0A84FF",
+    "refundEnabled": true,
+    "showHiddenInEditor": false,
+    "priorityExpenseAccount": "alipay",
+    "priorityIncomeAccount": "cmb",
+    "netDaily": {
+      "2026-10-31": 128894.3,
+      "2026-11-01": 129284.81,
+      "2026-11-02": 129975.37,
+      "2026-11-03": 130318.83,
+      "2026-11-04": 130940.36,
+      "2026-11-05": 131459.77,
+      "2026-11-06": 131794.57,
+      "2026-11-07": 132399.03,
+      "2026-11-08": 132721.53,
+      "2026-11-09": 133281.72,
+      "2026-11-10": 133623.63,
+      "2026-11-11": 133978.06,
+      "2026-11-12": 134532.77,
+      "2026-11-13": 135328.88,
+      "2026-11-14": 135703.16,
+      "2026-11-15": 136137.11,
+      "2026-11-16": 136813.57,
+      "2026-11-17": 137682.19,
+      "2026-11-18": 138328.46,
+      "2026-11-19": 138866.46,
+      "2026-11-20": 139752.22,
+      "2026-11-21": 140080.17,
+      "2026-11-22": 140895.25,
+      "2026-11-23": 141369.01,
+      "2026-11-24": 141755.57,
+      "2026-11-25": 141000.3,
+      "2026-11-26": 140995.8,
+      "2026-11-27": 179390.5,
+      "2026-11-28": 179390.5,
+      "2026-11-29": 179390.5
+    }
+  },
+  "savingPlans": [
+    {
+      "id": "sp1",
+      "name": "换手机",
+      "target": 6000,
+      "saved": 3200,
+      "currency": "CNY",
+      "archived": false
+    }
+  ],
+  "lastBackup": "2026-11-27T09:00",
+  "profile": {
+    "name": "iCost 用户",
+    "signature": ""
+  },
+  "categoryBudget": {
+    "food": 3000,
+    "shopping": 2000
+  },
+  "tags": [
+    {
+      "id": "t_work",
+      "name": "公司",
+      "color": "#1677FF"
+    },
+    {
+      "id": "t_us",
+      "name": "海外",
+      "color": "#FF9F0A"
+    },
+    {
+      "id": "t_cross",
+      "name": "跨境",
+      "color": "#30B0C7"
+    }
+  ],
+  "trash": [],
+  "createdAt": 1763000000000,
+  "benefits": [
+    {
+      "id": "bmpl_charge",
+      "name": "充电券（满31减30）",
+      "source": "某安保险 · 车主险附赠",
+      "icon": "lbadge:⚡:#F0DBFA",
+      "purpose": "charge",
+      "cardId": null,
+      "cost": 128,
+      "total": 12,
+      "charge": 31,
+      "cut": 30,
+      "perMonth": 3
+    },
+    {
+      "id": "bmpl_fuel",
+      "name": "加油券（满1000减200）",
+      "source": "某行信用卡 · 车主权益",
+      "icon": "lbadge:⛽:#FFEAD0",
+      "purpose": "fuel",
+      "cardId": null,
+      "cost": 600,
+      "total": 8,
+      "charge": 1000,
+      "cut": 200,
+      "perMonth": 1
+    }
+  ]
+}

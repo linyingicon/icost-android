@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_access_desc">有数自动记账：仅在支付成功页出现时读取交易文字用于记账，不上传、不模拟点击，可随时关闭。</string>
+</resources>

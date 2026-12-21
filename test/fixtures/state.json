@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "ledger": "默认账本",
+  "ledgers": [
+    {
+      "id": "default",
+      "name": "默认账本",
+      "icon": "svg:book"
+    },
+    {
+      "id": "travel",
+      "name": "旅行账本",
+      "icon": "svg:plane",
+      "closed": true
+    }
+  ],
+  "categories": [
+    {
+      "id": "food",
+      "name": "餐饮",
+      "icon": "assets/icons/cat_food.webp",
+      "type": "expense",
+      "color": "#E5484D",
+      "parentId": null
+    },
+    {
+      "id": "food_break",
+      "name": "早餐",
+      "icon": "assets/icons/cat_food.webp",
+      "type": "expense",
+      "color": "#D93025",
+      "parentId": "food"
+    },
+    {
+      "id": "transport",
+      "name": "交通",
+      "icon": "assets/icons/cat_transport.webp",
+      "type": "expense",
+      "color": "#F06554",
+      "parentId": null
+    },
+    {
+      "id": "shopping",
+      "name": "购物",
+      "icon": "assets/icons/cat_shopping.webp",
+      "type": "expense",
+      "color": "#E04B5B",
+      "parentId": null
+    },
+    {
+      "id": "salary",
+      "name": "工资",
+      "icon": "assets/icons/cat_salary.webp",
+      "type": "income",
+      "color": "#2E9E5B",
+      "parentId": null
+    },
+    {
+      "id": "refund",
+      "name": "退款",
+      "icon": "assets/icons/cat_refund.webp",
+      "type": "income",
+      "color": "#28A745",
+      "parentId": null
+    },
+    {
+      "id": "other_i",
+      "name": "其他",
+      "icon": "assets/icons/cat_other.webp",
+      "type": "income",
+      "color": "#34A853",
+      "parentId": null
+    },
+    {
+      "id": "transfer",
+      "name": "转账",
+      "icon": "assets/icons/cat_transfer.webp",
+      "type": "transfer",
+      "color": "#7C8DB5",
+      "parentId": null
+    }
+  ],
+  "accounts": [
+    {
+      "id": "cmb",
+      "name": "招商银行",
+      "type": "fund",
+      "icon": "svg:bank",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 125000.5
+        }
+      ],
+      "currency": "CNY",
+      "balance": 125000.5
+    },
+    {
+      "id": "hsbc",
+      "name": "汇丰香港",
+      "type": "fund",
+      "icon": "svg:bank",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": 58200.75
+        },
+        {
+          "code": "CNY",
+          "balance": 12000
+        }
+      ],
+      "currency": "HKD",
+      "balance": 58200.75
+    },
+    {
+      "id": "alipay",
+      "name": "支付宝",
+      "type": "fund",
+      "icon": "svg:wallet",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 3280.4
+        }
+      ],
+      "currency": "CNY",
+      "balance": 3280.4
+    },
+    {
+      "id": "paypal",
+      "name": "PayPal",
+      "type": "fund",
+      "icon": "svg:wallet",
+      "subs": [
+        {
+          "code": "USD",
+          "balance": 1200
+        }
+      ],
+      "currency": "USD",
+      "balance": 1200,
+      "rates": {
+        "USD": 6.9
+      }
+    },
+    {
+      "id": "pulse",
+      "name": "汇丰 Pulse 信用卡",
+      "type": "credit",
+      "icon": "svg:card",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": -12800
+        },
+        {
+          "code": "CNY",
+          "balance": -3200
+        }
+      ],
+      "limits": {
+        "HKD": 60000,
+        "CNY": 20000
+      },
+      "limitGroup": "Pulse 组",
+      "currency": "HKD",
+      "balance": -12800,
+      "billDay": 10,
+      "dueDay": 25
+    },
+    {
+      "id": "cncbi",
+      "name": "信银国际信用卡",
+      "type": "credit",
+      "icon": "svg:card",
+      "subs": [
+        {
+          "code": "HKD",
+          "balance": -4600
+        }
+      ],
+      "limits": {
+        "HKD": 60000
+      },
+      "limitGroup": "Pulse 组",
+      "currency": "HKD",
+      "balance": -4600,
+      "billDay": 12,
+      "dueDay": 27
+    },
+    {
+      "id": "rc",
+      "name": "Reward+",
+      "type": "rc",
+      "icon": "svg:gift",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 1280
+        }
+      ],
+      "currency": "CNY",
+      "balance": 1280
+    },
+    {
+      "id": "hiddenacc",
+      "name": "隐藏账户",
+      "type": "fund",
+      "hidden": true,
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 9999
+        }
+      ],
+      "currency": "CNY",
+      "balance": 9999
+    },
+    {
+      "id": "recv",
+      "name": "借给同事",
+      "type": "receivable",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": 800
+        }
+      ],
+      "currency": "CNY",
+      "balance": 800,
+      "dueDate": "2026-11-05"
+    },
+    {
+      "id": "payable",
+      "name": "待付房租",
+      "type": "payable",
+      "subs": [
+        {
+          "code": "CNY",
+          "balance": -1500
+        }
+      ],
+      "currency": "CNY",
+      "balance": -1500,
+      "dueDate": "2026-12-05"
+    }
+  ],
+  "records": [
+    {
+      "id": "r001",
+      "type": "expense",
+      "amount": 32.5,
+      "currency": "CNY",
+      "catId": "food_break",
+      "accountId": "alipay",
+      "note": "早餐",
+      "date": "2026-11-26T08:12",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_work"
+      ]
+    },
+    {
+      "id": "r002",
+      "type": "expense",
+      "amount": 18,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "alipay",
+      "note": "生椰拿铁",
+      "date": "2026-11-25T15:40",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r003",
+      "type": "expense",
+      "amount": 25.6,
+      "currency": "USD",
+      "catId": "shopping",
+      "accountId": "paypal",
+      "note": "Amazon 耳机",
+      "date": "2026-11-20T21:03",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_us"
+      ]
+    },
+    {
+      "id": "r004",
+      "type": "expense",
+      "amount": 128,
+      "currency": "HKD",
+      "catId": "transport",
+      "accountId": "pulse",
+      "note": "八达通充值",
+      "date": "2026-11-18T09:30",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r005",
+      "type": "income",
+      "amount": 18500,
+      "currency": "CNY",
+      "catId": "salary",
+      "accountId": "cmb",
+      "note": "11 月工资",
+      "date": "2026-11-10T10:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r006",
+      "type": "transfer",
+      "amount": 5000,
+      "currency": "CNY",
+      "accountId": "cmb",
+      "toAccountId": "hsbc",
+      "fee": 25,
+      "feeIncluded": false,
+      "note": "跨境汇款到香港",
+      "date": "2026-11-08T14:20",
+      "ledger": "默认账本",
+      "tagIds": [
+        "t_cross"
+      ],
+      "extra": {
+        "xborder": true
+      }
+    },
+    {
+      "id": "r007",
+      "type": "transfer",
+      "amount": 300,
+      "currency": "USD",
+      "accountId": "paypal",
+      "toAccountId": "hsbc",
+      "toCurrency": "HKD",
+      "toAmount": 2330,
+      "toAmountManual": true,
+      "note": "美元转港币",
+      "date": "2026-11-06T11:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r008",
+      "type": "expense",
+      "amount": 899,
+      "currency": "CNY",
+      "catId": "shopping",
+      "accountId": "alipay",
+      "note": "运动鞋",
+      "date": "2026-11-03T19:11",
+      "ledger": "默认账本",
+      "refunded": true,
+      "refundStatus": "done"
+    },
+    {
+      "id": "r009",
+      "type": "income",
+      "amount": 899,
+      "currency": "CNY",
+      "catId": "refund",
+      "accountId": "alipay",
+      "note": "退款 · 运动鞋",
+      "date": "2026-11-04T10:00",
+      "ledger": "默认账本",
+      "linkId": "r008"
+    },
+    {
+      "id": "r010",
+      "type": "expense",
+      "amount": 3200,
+      "currency": "CNY",
+      "catId": "shopping",
+      "accountId": "pulse",
+      "note": "不计收支的调账",
+      "date": "2026-11-02T10:00",
+      "ledger": "默认账本",
+      "excludeFromStats": true,
+      "excludeFromBudget": true,
+      "extra": {
+        "adjustment": true
+      }
+    },
+    {
+      "id": "r011",
+      "type": "expense",
+      "amount": 600,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "聚餐不打折",
+      "date": "2026-11-01T20:00",
+      "ledger": "默认账本",
+      "excludeFromBudget": true
+    },
+    {
+      "id": "r012",
+      "type": "expense",
+      "amount": 1200,
+      "currency": "JPY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "东京拉面（历史币种）",
+      "date": "2026-10-21T18:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r013",
+      "type": "expense",
+      "amount": 2100,
+      "currency": "CNY",
+      "catId": "food",
+      "accountId": "cmb",
+      "note": "10 月聚餐",
+      "date": "2026-10-15T12:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r014",
+      "type": "expense",
+      "amount": 480,
+      "currency": "HKD",
+      "catId": "food",
+      "accountId": "hsbc",
+      "note": "香港茶餐厅",
+      "date": "2026-09-28T13:00",
+      "ledger": "默认账本"
+    },
+    {
+      "id": "r015",
+      "type": "expense",
+      "amount": 999,
+      "currency": "CNY",
+      "catId": "transport",
+      "accountId": "alipay",
+      "note": "旅行账本里的机票",
+      "date": "2026-11-05T09:00",
+      "ledger": "旅行账本"
+    },
+    {
+      "id": "r016",
+      "type": "transfer",
+      "amount": 1500,
+      "currency": "CNY",
+      "accountId": "cmb",
+      "toAccountId": "pulse",
+      "note": "还信用卡",
+      "date": "2026-11-24T09:00",
+      "ledger": "默认账本"
+    }
+  ],
+  "templates": [],
+  "combos": [],
+  "periodic": [],
+  "periodicBills": [],
+  "budget": {
+    "enabled": true,
+    "monthly": 8000
+  },
+  "hideAmounts": false,
+  "theme": "dark",
+  "settings": {
+    "precisionMinute": true,
+    "weekStart": 1,
+    "password": false,
+    "faceId": false,
+    "pin": "",
+    "autoBackup": true,
+    "remind": false,
+    "budgetEnabled": true,
+    "ledgerEnabled": true,
+    "savingEnabled": true,
+    "assetsEnabled": true,
+    "language": "zh-Hans",
+    "defaultStatPeriod": "month",
+    "chartColors": true,
+    "pctDecimals": true,
+    "baseCurrency": "CNY",
+    "rates": {
+      "HKD": 0.8512
+    },
+    "autoRateEnabled": true,
+    "autoRates": {
+      "at": "2026-11-27",
+      "from": "2026-11-27",
+      "rates": {
+        "USD": 6.715
+      }
+    },
+    "categoryBudgetEnabled": true,
+    "accentColor": "#0A84FF",
+    "refundEnabled": true,
+    "showHiddenInEditor": false,
+    "priorityExpenseAccount": "alipay",
+    "priorityIncomeAccount": "cmb",
+    "netDaily": {
+      "2026-11-25": 141000.3,
+      "2026-11-26": 140995.8
+    }
+  },
+  "savingPlans": [
+    {
+      "id": "sp1",
+      "name": "换手机",
+      "target": 6000,
+      "saved": 3200,
+      "currency": "CNY",
+      "archived": false
+    }
+  ],
+  "lastBackup": "2026-11-27T09:00",
+  "profile": {
+    "name": "iCost 用户",
+    "signature": ""
+  },
+  "categoryBudget": {
+    "food": 3000,
+    "shopping": 2000
+  },
+  "tags": [
+    {
+      "id": "t_work",
+      "name": "公司",
+      "color": "#1677FF"
+    },
+    {
+      "id": "t_us",
+      "name": "海外",
+      "color": "#FF9F0A"
+    },
+    {
+      "id": "t_cross",
+      "name": "跨境",
+      "color": "#30B0C7"
+    }
+  ],
+  "trash": [],
+  "createdAt": 1763000000000
+}

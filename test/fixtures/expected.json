@@ -1,0 +1,117 @@
+{
+  "baseCurrency": "CNY",
+  "rateOf": {
+    "HKD": 0.8512,
+    "USD": 6.715,
+    "JPY": 0.048,
+    "EUR": 7.78
+  },
+  "summaryMonth": {
+    "expense": 4156.36,
+    "income": 18500,
+    "transfer": 8514.5,
+    "balance": 14343.64
+  },
+  "summaryAll": {
+    "expense": 3522.53,
+    "income": 18500,
+    "transfer": 8514.5,
+    "balance": 14977.47
+  },
+  "accountTotals": {
+    "assets": 198901.38,
+    "debts": 19510.88,
+    "net": 179390.5
+  },
+  "catMonthSpendFood": 650.5,
+  "catMonthSpendShopping": 171.9,
+  "statCountMonth": 9,
+  "budgetCountMonth": 8,
+  "monthRecordCount": 12,
+  "credit": [
+    {
+      "group": "Pulse 组",
+      "cur": "HKD",
+      "limitNative": 60000,
+      "usedNative": 17400,
+      "limit": 51072,
+      "used": 14810.88,
+      "available": 36261.12,
+      "ratio": 29
+    },
+    {
+      "group": "Pulse 组",
+      "cur": "CNY",
+      "limitNative": 20000,
+      "usedNative": 3200,
+      "limit": 20000,
+      "used": 3200,
+      "available": 16800,
+      "ratio": 16
+    }
+  ],
+  "accTotals": [
+    {
+      "id": "cmb",
+      "total": 125000.5
+    },
+    {
+      "id": "hsbc",
+      "total": 61540.48
+    },
+    {
+      "id": "alipay",
+      "total": 3280.4
+    },
+    {
+      "id": "paypal",
+      "total": 8280
+    },
+    {
+      "id": "pulse",
+      "total": -14095.36
+    },
+    {
+      "id": "cncbi",
+      "total": -3915.52
+    },
+    {
+      "id": "rc",
+      "total": 1280
+    },
+    {
+      "id": "hiddenacc",
+      "total": 9999
+    },
+    {
+      "id": "recv",
+      "total": 800
+    },
+    {
+      "id": "payable",
+      "total": -1500
+    }
+  ],
+  "convert": {
+    "HKD->CNY 100": 85.11999999999999,
+    "CNY->HKD 100": 117.4812030075188,
+    "USD->CNY 300": 2014.5
+  },
+  "categoryBreakdown": [
+    {
+      "id": "food",
+      "name": "餐饮",
+      "amount": 650.5
+    },
+    {
+      "id": "shopping",
+      "name": "购物",
+      "amount": 171.9
+    },
+    {
+      "id": "transport",
+      "name": "交通",
+      "amount": 108.95
+    }
+  ]
+}
