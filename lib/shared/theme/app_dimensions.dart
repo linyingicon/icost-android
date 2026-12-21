@@ -16,3 +16,11 @@ const double kSpaceSm = 8;
 const double kSpaceMd = 12;
 const double kSpaceLg = 16;
 const double kSpaceXl = 24;
+
+/// 弹窗 / 底部面板连续圆角，与 AppDialog、showAppSheet 的视觉规格一致。
+const double kRadiusDialog = 26;
+const double kRadiusSheet = 30;
+
+/// iOS 人机交互指南最小触控热区（pt）。
+/// 视觉尺寸可以更小（如 18pt 图标），但可点区域不得小于 44×44。
+const double kMinTapTarget = 44;

@@ -1,5 +1,56 @@
 part of 'store.dart';
 
+/// RC 展示账单批处理索引。
+///
+/// 展示账单以 [rcCreditOf] 指向源消费单，幂等同步保证「每个源单最多一条」。
+/// 迁移 / 重算会逐条调用 [StoreRc._syncRcCreditRecord]，若每条都倒序扫描
+/// 整份 raw 列表（5 万条 → 25 亿次比较）会退化成 O(n²)。本类建表时一次性
+/// O(n) 建立 srcId → 展示账单映射，把查找降到 O(1)，删除延迟到 [flush]
+/// 批量执行。仅用于批量迁移 / 重算路径；单条到账等交互路径仍走原逻辑。
+class RcCreditBatchIndex {
+  RcCreditBatchIndex(this.list) {
+    for (final e in list) {
+      if (e is Map && e['rcCreditRecord'] == true) {
+        final key = '${e['rcCreditOf'] ?? ''}';
+        if (key.isNotEmpty) bySource.putIfAbsent(key, () => e);
+      }
+    }
+  }
+
+  /// 被索引的 raw 账单列表（与 state.raw['records'] 同一对象）。
+  final List list;
+
+  /// srcId → 展示账单原始 Map（保留原始对象引用，供批量删除精确匹配）。
+  final Map<String, Map> bySource = <String, Map>{};
+
+  final Set<Map> _pendingRemove = <Map>{};
+
+  /// 取源单对应的展示账单视图；不存在返回 null。
+  Map<String, dynamic>? target(String srcId) =>
+      bySource[srcId]?.cast<String, dynamic>();
+
+  /// 新增展示账单：同步进列表和索引。
+  void add(String srcId, Map<String, dynamic> record) {
+    list.add(record);
+    bySource[srcId] = record;
+  }
+
+  /// 标记删除源单对应的展示账单；返回是否确实删掉了一条。
+  bool remove(String srcId) {
+    final m = bySource.remove(srcId);
+    if (m == null) return false;
+    _pendingRemove.add(m);
+    return true;
+  }
+
+  /// 一次性落实删除（O(n) 一次），避免逐条 removeAt 的 O(n²) 搬移。
+  void flush() {
+    if (_pendingRemove.isEmpty) return;
+    list.removeWhere((e) => _pendingRemove.contains(e));
+    _pendingRemove.clear();
+  }
+}
+
 extension StoreRc on Store {
   /// 找到这张卡的消费应计入哪个 Reward+ 积分账户。
   /// 优先用 Reward+ 里显式勾选的来源账户（rcSourceAccountIds）——
@@ -233,11 +284,14 @@ extension StoreRc on Store {
         final c = a.date.compareTo(b.date);
         return c != 0 ? c : (order[a.id] ?? 0).compareTo(order[b.id] ?? 0);
       });
+    final batch =
+        RcCreditBatchIndex(state.raw['records'] as List? ?? <dynamic>[]);
     for (final r in pending) {
       _applyRcPoints(r.raw, account('${r.raw['accountId'] ?? ''}'));
-      _syncRcCreditRecord(r.raw);
+      _syncRcCreditRecord(r.raw, batch: batch);
       changed = true;
     }
+    batch.flush();
     markRecordsChanged();
     return changed;
   }
@@ -268,11 +322,14 @@ extension StoreRc on Store {
         final c = a.date.compareTo(b.date);
         return c != 0 ? c : (order[a.id] ?? 0).compareTo(order[b.id] ?? 0);
       });
+    final batch =
+        RcCreditBatchIndex(state.raw['records'] as List? ?? <dynamic>[]);
     for (final r in targets) {
       _applyRcPoints(r.raw, account('${r.raw['accountId'] ?? ''}'));
-      _syncRcCreditRecord(r.raw);
+      _syncRcCreditRecord(r.raw, batch: batch);
       changed = true;
     }
+    batch.flush();
     markRecordsChanged();
     return changed;
   }
@@ -913,6 +970,8 @@ extension StoreRc on Store {
     final d = now.day.toString().padLeft(2, '0');
     final today = '${now.year}-$m-$d';
     var posted = 0;
+    final batch =
+        RcCreditBatchIndex(state.raw['records'] as List? ?? <dynamic>[]);
     for (final r in records) {
       final raw = r.raw;
       if ('${raw['rcStatus'] ?? ''}' != 'pending') continue;
@@ -937,9 +996,10 @@ extension StoreRc on Store {
         raw['rcStatus'] = 'posted';
         raw['rcPostedAt'] = isoNow();
       }
-      _syncRcCreditRecord(raw);
+      _syncRcCreditRecord(raw, batch: batch);
       posted += 1;
     }
+    batch.flush();
     if (posted > 0) markRecordsChanged();
     return posted;
   }
@@ -949,7 +1009,8 @@ extension StoreRc on Store {
   /// 不计收支 / 预算；[rcCreditOf] 指向原消费单（不用 linkId 以免触发退款回退）；
   /// 幂等：同一原单只一条，分批到账 / 改积分时更新金额。
   /// 返回是否发生新增或金额变化。
-  bool _syncRcCreditRecord(Map<String, dynamic> src) {
+  bool _syncRcCreditRecord(Map<String, dynamic> src,
+      {RcCreditBatchIndex? batch}) {
     // 这条本身就是展示记录，不能再递归处理
     if (src['rcCreditRecord'] == true) return false;
     final srcId = '${src['id'] ?? ''}';
@@ -968,17 +1029,22 @@ extension StoreRc on Store {
     final hasArrived = effectiveArrived > 0;
     final shown = hasArrived ? effectiveArrived : exact;
     if (rcId.isEmpty || account(rcId) == null || shown <= 0) {
+      if (batch != null) return batch.remove(srcId);
       return _removeRcCreditRecordBool(srcId);
     }
 
-    final list =
-        state.raw['records'] as List? ?? (state.raw['records'] = <dynamic>[]);
+    final list = batch?.list ??
+        (state.raw['records'] as List? ?? (state.raw['records'] = <dynamic>[]));
     Map<String, dynamic>? target;
-    for (var i = 0; i < list.length; i++) {
-      final e = list[i];
-      if (e is Map && '${e['rcCreditOf'] ?? ''}' == srcId) {
-        target = e.cast<String, dynamic>();
-        break;
+    if (batch != null) {
+      target = batch.target(srcId);
+    } else {
+      for (var i = 0; i < list.length; i++) {
+        final e = list[i];
+        if (e is Map && '${e['rcCreditOf'] ?? ''}' == srcId) {
+          target = e.cast<String, dynamic>();
+          break;
+        }
       }
     }
 
@@ -1020,10 +1086,15 @@ extension StoreRc on Store {
     };
 
     if (target == null) {
-      list.add(<String, dynamic>{
+      final created = <String, dynamic>{
         'id': _uid(),
         ...base,
-      });
+      };
+      if (batch != null) {
+        batch.add(srcId, created);
+      } else {
+        list.add(created);
+      }
       return true;
     }
     var changed = false;

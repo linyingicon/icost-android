@@ -283,8 +283,9 @@ class _AppShellState extends State<AppShell> {
       if (!simpleMode && savingOn) 2,
       if (!simpleMode && statsOn) 3,
     ];
-    final idx =
-        (wide ? [...visible, 4] : visible).contains(_index) ? _index : 0;
+    // 4 = 「我的」二级页：窄屏虽无常驻页签，但头像入口 / ?screen=profile
+    // 深链会落到该索引，必须视为可见，否则会被错误回退到账单页。
+    final idx = [...visible, 4].contains(_index) ? _index : 0;
     final tabs = <(int, String, IconData, IconData)>[
       for (final i in visible) (i, _tabs[i].$1, _tabs[i].$2, _tabs[i].$3),
     ];

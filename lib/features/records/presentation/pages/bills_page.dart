@@ -169,7 +169,10 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
   Widget build(BuildContext context) {
     final store = widget.controller.store;
     if (store == null) {
-      return Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+          body: Center(
+              child: appStateView(
+                  state: AppViewState.loading, message: '正在载入账本…')));
     }
     // 日历与「当天账单」都需要完整的当月数据，不能用选中日期过滤后的结果，
     // 否则选中某天后，日历里其它日期上的收支金额会全部消失。

@@ -129,6 +129,8 @@ class _CheckUpdatePageState extends State<CheckUpdatePage> {
       );
       if (go == true) {
         await AppInstaller.openInstallSettings();
+        // 打开系统设置期间页面可能已被关闭；返回后不能再 setState。
+        if (!mounted) return;
         setState(() {
           _status = '已打开系统设置，开启「允许安装未知应用」后返回重试。';
           _busy = false;

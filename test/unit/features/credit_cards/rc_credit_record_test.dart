@@ -263,4 +263,53 @@ void main() {
     store.normalizeRulesToCurrent();
     expect(_creditFor('normal_expense'), isNull);
   });
+
+  test('批量迁移：多条展示账单按源单更新，失效的批量删除且幂等', () {
+    // 3 条已入账 RC 消费，走批量索引路径生成 / 更新展示账单
+    for (var i = 1; i <= 3; i++) {
+      (store.state.raw['records'] as List).insert(0, <String, dynamic>{
+        'id': 'rc_batch_$i',
+        'type': 'expense',
+        'amount': 4915,
+        'currency': 'CNY',
+        'catId': 'food',
+        'accountId': 'pulse',
+        'note': '消费 $i',
+        'date': '2026-11-0${i}T19:00',
+        'rcAccountId': 'rc',
+        'rcPoints': 100.0 * i,
+        'rcArrivedPoints': 100.0 * i,
+        'rcPostedAt': '2026-11-20T10:00',
+        'rcStatus': 'posted',
+        'rcSubCurrency': 'CNY',
+        'tagIds': <String>[],
+        'ledger': store.state.ledger,
+      });
+    }
+    expect(store.normalizeRulesToCurrent(), isTrue);
+    for (var i = 1; i <= 3; i++) {
+      final c = _creditFor('rc_batch_$i');
+      expect(c, isNotNull, reason: 'rc_batch_$i 应生成展示账单');
+      expect(c!.amount, closeTo(100.0 * i, 1e-9));
+      expect(c.raw['rcCreditOf'], 'rc_batch_$i');
+    }
+    // 每条源单只保留一条展示账单（索引 putIfAbsent 的幂等语义）
+    expect(
+        store.state.records
+            .where((r) => r.raw['rcCreditRecord'] == true)
+            .length,
+        3);
+    expect(store.normalizeRulesToCurrent(), isFalse);
+
+    // 让中间一条失效：批量索引应只删它的展示账单，其余两条保留
+    final list = store.state.raw['records'] as List;
+    final idx =
+        list.indexWhere((e) => e is Map && '${e['id']}' == 'rc_batch_2');
+    (list[idx] as Map).remove('rcAccountId');
+    store.markRecordsChanged();
+    expect(store.normalizeRulesToCurrent(), isTrue);
+    expect(_creditFor('rc_batch_2'), isNull);
+    expect(_creditFor('rc_batch_1'), isNotNull);
+    expect(_creditFor('rc_batch_3'), isNotNull);
+  });
 }

@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 
 import 'package:youshu_app/shared/utils/responsive.dart';
 
+import 'app_typography.dart' show withIos26FontFallback;
+
 /// ─── 具名颜色常量：消除散落的魔法数字，统一在取色板维护 ───
 const int kFallbackAccentArgb = 0xFF3F4F7A; // hexColor / dot 解析失败时的中性黛蓝
 const int kPickerAccentArgb = 0xFF1677FF; // 分类选择弹层的默认分类色
@@ -226,6 +228,11 @@ ThemeData buildTheme(Palette pl) => ThemeData(
       scaffoldBackgroundColor: pl.bg,
       canvasColor: pl.surface,
       dialogBackgroundColor: pl.surface,
+      // 统一字体回退：不强制打包字体，平台系统字体优先，缺字按下述链回退。
+      textTheme:
+          withIos26FontFallback(ThemeData(brightness: pl.brightness).textTheme),
+      // Material 控件的点击热区统一按 iOS 44pt 最小可点区域处理。
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: ColorScheme.fromSeed(
         seedColor: pl.tint,
         brightness: pl.brightness,
@@ -723,9 +730,13 @@ Future<T?> showOptionDialog<T>({
         child: SizedBox(
           width: bare ? 260 : null,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
+            // 选项过多时限制在屏幕 80% 高度内并滚动，避免小屏 / 大字体溢出。
+            constraints: BoxConstraints(
+              maxWidth: 360,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
+            ),
             child: bare
-                ? builder(ctx)
+                ? SingleChildScrollView(child: builder(ctx))
                 : Padding(
                     // 手机左右留白，避免居中卡片贴边。
                     padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -734,7 +745,7 @@ Future<T?> showOptionDialog<T>({
                       borderRadius: BorderRadius.circular(22),
                       clipBehavior: Clip.antiAlias,
                       elevation: 0,
-                      child: builder(ctx),
+                      child: SingleChildScrollView(child: builder(ctx)),
                     ),
                   ),
           ),

@@ -84,9 +84,11 @@ extension StoreMigration on Store {
       }
     }
     // 2) 从源账单重新生成带 rcCreditOf 的 RC 账单
+    final batch = RcCreditBatchIndex(list);
     for (final r in records) {
-      if (_syncRcCreditRecord(r.raw)) changed = true;
+      if (_syncRcCreditRecord(r.raw, batch: batch)) changed = true;
     }
+    batch.flush();
     markRecordsChanged();
     return changed;
   }
@@ -106,6 +108,8 @@ extension StoreMigration on Store {
     if (_migrateRcManualArrival()) changed = true;
     if (repairRcRemainderCarry()) changed = true;
     final base = baseCurrency();
+    final batch =
+        RcCreditBatchIndex(state.raw['records'] as List? ?? <dynamic>[]);
     markRecordsChanged();
     for (final r in records) {
       final raw = r.raw;
@@ -133,8 +137,9 @@ extension StoreMigration on Store {
       // 核销历史「手动 + 自动」重复入账的积分（明细合计 > 已到账）
       if (_repairDuplicateRcArrival(raw)) changed = true;
       // 已入账积分补生成 RC 积分账单（账户详情 / 账单页可见），幂等
-      if (_syncRcCreditRecord(raw)) changed = true;
+      if (_syncRcCreditRecord(raw, batch: batch)) changed = true;
     }
+    batch.flush();
     markRecordsChanged();
     return changed;
   }
@@ -150,6 +155,12 @@ extension StoreMigration on Store {
     final benefitRaw = state.raw['benefits'];
     if (benefitRaw is List) {
       final seen = <String>{};
+      // 重复编号重分配时，原实现用 benefitRaw.any 逐条 O(n) 查重；
+      // 大量重复编号会退化成 O(n²)，先用 Set 快照一次建成 O(1) 查表。
+      final existingIds = <String>{
+        for (final e in benefitRaw)
+          if (e is Map) '${e['id'] ?? ''}',
+      };
       var seq = 0;
       var idChanged = false;
       for (final e in benefitRaw) {
@@ -160,8 +171,7 @@ extension StoreMigration on Store {
         do {
           seq++;
           nextId = 'b${_uid()}m$seq';
-        } while (seen.contains(nextId) ||
-            benefitRaw.any((x) => x is Map && '${x['id']}' == nextId));
+        } while (seen.contains(nextId) || existingIds.contains(nextId));
         seen.add(nextId);
         if (id.isNotEmpty) e['legacyId'] = id;
         e['id'] = nextId;

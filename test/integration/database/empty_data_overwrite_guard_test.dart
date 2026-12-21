@@ -130,6 +130,38 @@ void main() {
     await reopened.waitForWrites();
   });
 
+  test('密钥不匹配导致解密失败：进入损坏保护，原始密文字节不变', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    Directory('${dir.path}/key').createSync(recursive: true);
+    final key = DataCipher.generateKey();
+    File(keyPath).writeAsStringSync(key);
+
+    final store =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    await store.saveAsync(_state(5, note: 'secret'));
+    await store.waitForWrites();
+
+    final db = await databaseFactory.openDatabase(dbPath);
+    final original = (await db.query('app_state')).first['payload'] as String;
+    await db.close();
+
+    // 换一把密钥：解密失败 → corrupt，不能用空账本覆盖原密文。
+    File(keyPath).writeAsStringSync(DataCipher.generateKey());
+    final reopened =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await reopened.loadAsync();
+    expect(result.status, LoadStatus.corrupt);
+    expect(result.state, isNull);
+
+    final check = await databaseFactory.openDatabase(dbPath);
+    final after = (await check.query('app_state')).first['payload'] as String;
+    expect(after, original, reason: '密钥不匹配时原始密文不得被改写');
+    await check.close();
+    await reopened.waitForWrites();
+  });
+
   test('启动兜底与重试保留：空状态装配均不落盘，已有 store 失败时保留不覆盖', () {
     final ctrl = File('lib/app/app_controller.dart').readAsStringSync();
     final recovery =

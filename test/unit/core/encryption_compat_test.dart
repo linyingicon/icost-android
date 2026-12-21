@@ -63,6 +63,35 @@ void main() {
       expect(db1, isNot(other));
     });
 
+    test('子密钥派生是纯 hex 且对同一主密钥用途稳定（可作 SQLCipher key）', () {
+      final master = DataCipher.generateKey();
+      final sub = DataCipher.deriveSubkey(master, 'youshu-sqlcipher-v1');
+      // 64 位十六进制（32 字节），可直接作为 SQLCipher 的 raw key。
+      expect(sub.length, 64);
+      expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(sub), isTrue);
+      // HMAC 派生：同一输入恒定，跨会话可重现。
+      expect(
+        DataCipher.deriveSubkey(master, 'youshu-sqlcipher-v1'),
+        sub,
+      );
+      // 用途 / 主密钥任一变化都改变派生结果（隔离性）。
+      expect(DataCipher.deriveSubkey(master, 'other-purpose'), isNot(sub));
+      expect(
+        DataCipher.deriveSubkey(
+            DataCipher.generateKey(), 'youshu-sqlcipher-v1'),
+        isNot(sub),
+      );
+    });
+
+    test('空明文与纯空白明文加解密往返无损（GZip 边界）', () {
+      final cipher = DataCipher.fromKeyString(DataCipher.generateKey());
+      for (final plain in ['', '   ', '\n\t']) {
+        final sealed = cipher.seal(plain);
+        expect(cipher.open(sealed), plain);
+        expect(DataCipher.isSealed(sealed), isTrue);
+      }
+    });
+
     test('混合格式兼容：同一份历史明文加密后，旧读取器仍能按明文方式读取', () {
       final key = DataCipher.generateKey();
       final cipher = DataCipher.fromKeyString(key);

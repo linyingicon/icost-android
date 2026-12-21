@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:youshu_app/core/database/database_manager.dart';
 import 'package:youshu_app/core/database/database_transaction.dart';
+import 'package:youshu_app/core/storage/storage_manager.dart';
 import 'package:youshu_app/data/models/models.dart';
 
 /// 任务 08：数据库事务和异常回滚检查。
@@ -14,7 +15,8 @@ import 'package:youshu_app/data/models/models.dart';
 /// SQLite 写事务的锁竞争识别与退避重试（runWithSqliteBusyRetry），以及
 /// _writePayload 事务原子性——事务中途失败时主 payload 不留部分写入。
 
-IcostState _state(int n) => IcostState.fromJson(<String, dynamic>{
+IcostState _state(int n, {String note = 'tx'}) =>
+    IcostState.fromJson(<String, dynamic>{
       'version': 1,
       'ledger': '默认账本',
       'records': <dynamic>[
@@ -26,6 +28,7 @@ IcostState _state(int n) => IcostState.fromJson(<String, dynamic>{
             'date': '2026-06-01',
             'accountId': 'a1',
             'catId': 'food',
+            'note': '$note-$i',
           }
       ],
       'accounts': <dynamic>[
@@ -98,6 +101,37 @@ void main() {
       );
       expect(attempts, 4, reason: '最多 4 次尝试（首次 + 3 次重试）');
     });
+  });
+
+  test('连续快速 saveAsync：写队列串行、revision 单调递增、最终值为最后一次', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    final store =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+
+    // 不 await，连续三次写入，验证写队列串行且 revision 单调。
+    final f1 = store.saveAsync(_state(1));
+    final f2 = store.saveAsync(_state(2));
+    final f3 = store.saveAsync(_state(3, note: 'final'));
+    await Future.wait([f1, f2, f3]);
+    await store.waitForWrites();
+
+    final db = await databaseFactory.openDatabase(dbPath);
+    final rows = await db.query('app_state');
+    expect(rows.length, 1);
+    final revision = rows.first['revision'] as int;
+    expect(revision, 3, reason: '三次写入 revision 应从 1 递增到 3');
+
+    final reopened =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await reopened.loadAsync();
+    expect(result.status, LoadStatus.ok, reason: '${result.error}');
+    final st = result.state!;
+    expect(st.records.length, 3, reason: '最终落盘应为最后一次写入的数据');
+    expect(st.records.first.note, 'final-0');
+    await db.close();
+    await reopened.waitForWrites();
   });
 
   test('_writePayload 事务原子性：迁移记录写入失败时主 payload 不留部分写入', () async {

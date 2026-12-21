@@ -88,6 +88,41 @@ void main() {
     expect(BackupValidator.decodeValidatedPayload(noRecords), isNull);
   });
 
+  test('多入口对多币种与嵌套未知字段解析一致，导出往返稳定', () {
+    final raw = _sampleRaw();
+    (raw['accounts'] as List).first['subs'] = [
+      {'code': 'CNY', 'balance': 100.0},
+      {'code': 'HKD', 'balance': 250.5},
+    ];
+    raw['nestedFuture'] = {
+      'level1': {
+        'level2': [1, 2, 3]
+      }
+    };
+    final text = jsonEncode(raw);
+
+    final viaStorage = parseIcostStateText(text)!;
+    final viaBackup = Exporter.parse(text)!;
+    final viaValidator = BackupValidator.decodeValidatedPayload(text)!;
+
+    // 三入口对同一份嵌套/多币种数据产出一致。
+    for (final st in [viaStorage, viaBackup, viaValidator]) {
+      final acc = (st.raw['accounts'] as List).single as Map;
+      expect((acc['subs'] as List).length, 2);
+      expect((acc['subs'] as List).last['code'], 'HKD');
+      expect(st.raw['nestedFuture'], {
+        'level1': {
+          'level2': [1, 2, 3]
+        }
+      });
+    }
+    // 任一入口导出后再解析，结果仍一致（无入口独有的数据漂移）。
+    final roundTrip = parseIcostStateText(jsonEncode(viaBackup.toJson()))!;
+    expect(roundTrip.raw['nestedFuture'], viaStorage.raw['nestedFuture']);
+    expect((roundTrip.raw['accounts'] as List).single['subs'],
+        (viaStorage.raw['accounts'] as List).single['subs']);
+  });
+
   test('所有写盘经统一 _saveNow 单点，只读保护无绕过', () {
     final ctrl = File('lib/app/app_controller.dart').readAsStringSync();
     final lifecycle =

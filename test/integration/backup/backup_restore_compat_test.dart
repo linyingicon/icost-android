@@ -109,6 +109,33 @@ void main() {
     expect(parsed.raw['unknownFutureField'], {'keep': true}, reason: '未知字段不丢');
   });
 
+  test('无 modelSchemaVersion 的更早备份：恢复后补齐标记，重复补齐幂等', () {
+    // 更老版本完全没有 modelSchemaVersion / ruleSchemaVersion 字段。
+    final raw = _oldBackup();
+    raw.remove('modelSchemaVersion');
+    final parsed = BackupValidator.decodeValidatedPayload(jsonEncode(raw))!;
+    expect(parsed.raw.containsKey('modelSchemaVersion'), isFalse);
+
+    final store = Store(parsed);
+    final migrations = MigrationController(
+      storeOf: () => store,
+      readOnlyOf: () => false,
+      saveNow: (_) {},
+    );
+
+    migrations.ensureModelSchema(parsed);
+    final schemaAfter = parsed.raw['modelSchemaVersion'];
+    expect(schemaAfter, isNotNull, reason: '恢复后应补齐模型版本标记');
+    // 记录与未知字段不因补齐而丢失。
+    expect(parsed.records.length, 1);
+    expect(parsed.raw['unknownFutureField'], {'keep': true});
+
+    // 再次补齐幂等：标记不再变化、记录不重复。
+    migrations.ensureModelSchema(parsed);
+    expect(parsed.raw['modelSchemaVersion'], schemaAfter);
+    expect(parsed.records.length, 1);
+  });
+
   test('明文备份与解析结果均可还原业务数据（恢复入口可用）', () {
     final text = jsonEncode(_oldBackup());
     final parsed = BackupValidator.decodeValidatedPayload(text)!;

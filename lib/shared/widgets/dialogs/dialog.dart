@@ -434,6 +434,36 @@ Future<T?> showAppDialog<T>({
 /// 按钮风格：ghost 灰底次要 / primary 主色实心 / danger 危险红底
 enum AppButtonStyle { ghost, primary, danger }
 
+/// 带节流保护的 TextButton：外观与普通 TextButton 完全一致，
+/// 但 500ms 内的重复点击只会触发一次，避免弹窗「确定」连点造成重复写入。
+class DebouncedTextButton extends StatefulWidget {
+  const DebouncedTextButton({
+    super.key,
+    required this.onPressed,
+    required this.style,
+    required this.child,
+  });
+
+  final VoidCallback? onPressed;
+  final ButtonStyle? style;
+  final Widget child;
+
+  @override
+  State<DebouncedTextButton> createState() => _DebouncedTextButtonState();
+}
+
+class _DebouncedTextButtonState extends State<DebouncedTextButton> {
+  late final DebouncedAction _action =
+      DebouncedAction(() => widget.onPressed?.call());
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: widget.onPressed == null ? null : _action.call,
+        style: widget.style,
+        child: widget.child,
+      );
+}
+
 /// 统一实心圆角按钮（内部仍是 TextButton，保持 widgetWithText(TextButton,..) 可查找）
 Widget appButton(
   String label,
@@ -445,6 +475,8 @@ Widget appButton(
     AppButtonStyle.primary => (pal.tint, Colors.white),
     AppButtonStyle.danger => (pal.redSoft, pal.red),
   };
+  // 弹窗按钮不默认防抖：验证码输错等场景需要立即重试；
+  // 需要防重复的保存入口请显式使用 DebouncedTextButton 或 primaryButton。
   return TextButton(
     onPressed: onTap,
     style: TextButton.styleFrom(

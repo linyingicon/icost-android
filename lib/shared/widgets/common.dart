@@ -268,6 +268,7 @@ class Pressable extends StatefulWidget {
     this.onTap,
     this.scale = 0.97,
     this.opacity = 0.78,
+    this.debounce = false,
   });
 
   final Widget child;
@@ -275,12 +276,17 @@ class Pressable extends StatefulWidget {
   final double scale;
   final double opacity;
 
+  /// 保存 / 提交类主操作传 true：节流窗口内连续点击只触发一次。
+  final bool debounce;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
 
 class _PressableState extends State<Pressable> {
   bool _down = false;
+  late final DebouncedAction _debounced =
+      DebouncedAction(() => widget.onTap?.call());
 
   void _set(bool v) {
     if (_down == v || !mounted) return;
@@ -291,7 +297,11 @@ class _PressableState extends State<Pressable> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
+      onTap: widget.onTap == null
+          ? null
+          : widget.debounce
+              ? _debounced.call
+              : widget.onTap,
       onTapDown: (_) => _set(true),
       onTapUp: (_) => _set(false),
       onTapCancel: () => _set(false),
@@ -312,6 +322,7 @@ class _PressableState extends State<Pressable> {
 /// 次级按钮：与 primaryButton 配套（sync/currency 不再各写一套）
 Widget secondaryButton(String label, VoidCallback onTap) => Pressable(
       onTap: onTap,
+      debounce: true,
       child: Container(
         height: 50,
         alignment: Alignment.center,
@@ -332,8 +343,8 @@ Widget pageAction(
     Pressable(
       onTap: onTap,
       child: SizedBox(
-        width: 40,
-        height: 40,
+        width: kMinTapTarget,
+        height: kMinTapTarget,
         child: Center(
           child: label == null
               ? Icon(icon, size: 22, color: pal.tint)
@@ -412,22 +423,47 @@ Widget navArrow(IconData icon, VoidCallback onTap, {double size = 20}) =>
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 36,
-        height: 36,
-        child: Icon(icon, size: size, color: pal.tint),
+        width: kMinTapTarget,
+        height: kMinTapTarget,
+        child: Center(child: Icon(icon, size: size, color: pal.tint)),
       ),
     );
 
 /// 弹层右上角关闭按钮：无底色，视觉为 18pt 灰色 ×。
 /// 有按压反馈：纯图标按钮点了没反应是常见交互问题。
+/// 热区 44×44，满足 iOS 最小触控区域，视觉仍保持紧凑。
 Widget closeButton(VoidCallback onTap, {Color? color}) => Pressable(
       onTap: onTap,
       child: SizedBox(
-        width: 34,
-        height: 34,
-        child: Icon(Icons.close, size: 18, color: color ?? pal.secondary),
+        width: kMinTapTarget,
+        height: kMinTapTarget,
+        child: Center(
+            child: Icon(Icons.close, size: 18, color: color ?? pal.secondary)),
       ),
     );
+
+/// 连续点击 / 重复提交防抖器。
+///
+/// 用于保存、删除、提交等「一次业务动作只能触发一次」的入口；
+/// 节流窗口内的后续点击直接忽略，避免异步保存期间用户连点造成重复写入。
+class DebouncedAction {
+  DebouncedAction(this._action,
+      {this.interval = const Duration(milliseconds: 500)});
+
+  final VoidCallback _action;
+  final Duration interval;
+  DateTime? _lastRun;
+
+  void call() {
+    final now = DateTime.now();
+    if (_lastRun != null && now.difference(_lastRun!) < interval) return;
+    _lastRun = now;
+    _action();
+  }
+
+  /// 异常后允许立即重试，不必等节流窗口结束。
+  void reset() => _lastRun = null;
+}
 
 /// 二级页统一外壳：与 Web `.page` 同构
 /// head（32 圆返回 + 居中 20/700 标题 + 11 副标题 + 右侧圆钮）+ 滚动内容 + 可选 footer
@@ -994,6 +1030,74 @@ Widget emptyState(
       ),
     );
 
+/// 页面级三态视图：载入 / 空 / 错误，统一图标、文案与重试入口。
+/// 只返回内容区，由调用方决定是否套 Scaffold，避免限定页面外壳。
+enum AppViewState { loading, empty, error }
+
+Widget appStateView({
+  required AppViewState state,
+  String? message,
+  VoidCallback? onRetry,
+  IconData? icon,
+  double pad = 34,
+}) {
+  switch (state) {
+    case AppViewState.loading:
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: pad),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(strokeWidth: 2.4),
+            if (message != null && message.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: pal.secondary)),
+            ],
+          ],
+        ),
+      );
+    case AppViewState.empty:
+      return emptyState(
+        icon: icon ?? Icons.inbox_outlined,
+        title: message ?? '暂无数据',
+        pad: pad,
+      );
+    case AppViewState.error:
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: pad, horizontal: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: pal.redSoft,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child:
+                  Icon(icon ?? Icons.error_outline, size: 28, color: pal.red),
+            ),
+            const SizedBox(height: 12),
+            Text(message ?? '加载失败，请重试',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: pal.label)),
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              primaryButton('重试', onRetry),
+            ],
+          ],
+        ),
+      );
+  }
+}
+
 Widget fieldHint(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
       child: Text(tr(text),
@@ -1557,6 +1661,7 @@ Widget icosSwitch(bool on, ValueChanged<bool> onChange) => GestureDetector(
 /// 主按钮：iOS 实心填充按钮（主题蓝 + 连续圆角），不再使用渐变与彩色投影
 Widget primaryButton(String label, VoidCallback onTap) => Pressable(
       onTap: onTap,
+      debounce: true,
       child: Container(
         height: 50,
         alignment: Alignment.center,

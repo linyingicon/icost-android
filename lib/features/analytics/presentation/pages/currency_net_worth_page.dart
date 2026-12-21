@@ -17,7 +17,10 @@ class CurrencyNetWorthPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = controller.store;
     if (store == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+          body: Center(
+              child: appStateView(
+                  state: AppViewState.loading, message: '正在载入账本…')));
     }
     final positions = store.currencyNetWorth();
     final base = store.baseCurrency();

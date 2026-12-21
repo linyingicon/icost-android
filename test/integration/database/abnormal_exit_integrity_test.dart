@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:youshu_app/core/database/database_manager.dart';
+import 'package:youshu_app/core/security/encryption_service.dart';
 import 'package:youshu_app/core/storage/storage_manager.dart';
 import 'package:youshu_app/data/models/models.dart';
 
@@ -193,6 +195,100 @@ void main() {
     final after =
         (await check.query('app_state', columns: ['payload'])).first['payload'];
     expect(after, before);
+    await check.close();
+    await reopened.waitForWrites();
+  });
+
+  test('主 payload 损坏、旧 JSON 可用：回退读取成功并带提示，原始密文不被清空', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    Directory('${dir.path}/key').createSync(recursive: true);
+    final key = DataCipher.generateKey();
+    File(keyPath).writeAsStringSync(key);
+
+    // 1) 写入一份完好的 SQLite 主 payload，作为被破坏的对象。
+    final store =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    await store.saveAsync(_state(9, note: 'main'));
+    await store.waitForWrites();
+
+    // 2) 另放一份有效的旧 JSON（迁移前备份仍在，用同一把密钥加密）。
+    final legacyRaw = DataCipher.fromKeyString(key)
+        .seal(jsonEncode(_state(3, note: 'legacy').toJson()));
+    File(legacy).writeAsStringSync(legacyRaw);
+
+    // 3) 破坏主 payload 的哈希：后台解码会判定校验失败，进入 _recoverLegacy。
+    final db = await databaseFactory.openDatabase(dbPath);
+    final before =
+        (await db.query('app_state', columns: ['payload'])).first['payload'];
+    await db.update('app_state', {'payload_hash': 'deadbeef'});
+    await db.close();
+
+    final reopened =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await reopened.loadAsync();
+    expect(result.status, LoadStatus.ok,
+        reason: '旧 JSON 可用时应回退成功: ${result.error}');
+    expect(result.state, isNotNull);
+    expect(result.state!.records.length, 3, reason: '应回退读取旧 JSON 的 3 条');
+    expect(result.state!.records.every((r) => r.note.startsWith('legacy-')),
+        isTrue);
+    expect(result.error, isNotNull, reason: '回退必须给用户可读提示');
+    expect(result.error, contains('已回退读取旧 JSON'), reason: '提示应说明已回退旧 JSON');
+
+    // 4) 原始损坏密文未被清空、未被旧 JSON 覆盖回主库。
+    final check = await databaseFactory.openDatabase(dbPath);
+    final after =
+        (await check.query('app_state', columns: ['payload'])).first['payload'];
+    expect(after, before, reason: '回退只读旧 JSON，不得改写主 payload');
+    await check.close();
+    await reopened.waitForWrites();
+  });
+
+  test('后台 isolate 解码失败（结构非法但哈希匹配）：进入损坏保护，绝不把坏数据写回磁盘', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    Directory('${dir.path}/key').createSync(recursive: true);
+    final key = DataCipher.generateKey();
+    File(keyPath).writeAsStringSync(key);
+
+    final store =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    await store.saveAsync(_state(7, note: 'good'));
+    await store.waitForWrites();
+
+    // 构造「能被正确解密、哈希也匹配，但明文不是合法 IcostState 结构」的坏数据：
+    // 这样走的是后台 reason='parse' 分支（区别于哈希/解密失败），
+    // 且旧 JSON 不可用，最终必须进入损坏保护而非空数据/只读好数据。
+    final cipher = DataCipher.fromKeyString(key);
+    final badPlain = '<not-json>{bad state';
+    final badSealed = cipher.seal(badPlain);
+    final matchingHash = sha256.convert(utf8.encode(badPlain)).toString();
+
+    final db = await databaseFactory.openDatabase(dbPath);
+    await db.update('app_state', {
+      'payload': badSealed,
+      'payload_hash': matchingHash,
+    });
+    await db.close();
+
+    final reopened =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await reopened.loadAsync();
+    expect(result.status, LoadStatus.corrupt,
+        reason: '结构解析失败且旧 JSON 不可用，必须进入损坏保护');
+    expect(result.state, isNull, reason: '损坏时不得用空状态冒充正常数据（只读保护语义）');
+    expect(result.error, isNotNull);
+    expect(result.error, contains('旧 JSON 也不可用'),
+        reason: '应明确提示无法恢复，交由用户走备份恢复');
+
+    // 损坏保护绝不把坏数据 / 空数据写回主 payload。
+    final check = await databaseFactory.openDatabase(dbPath);
+    final after =
+        (await check.query('app_state', columns: ['payload'])).first['payload'];
+    expect(after, badSealed, reason: '坏密文原样保留，未被空状态覆盖');
     await check.close();
     await reopened.waitForWrites();
   });

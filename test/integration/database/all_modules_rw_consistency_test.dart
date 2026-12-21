@@ -143,6 +143,50 @@ void main() {
     expect(restored.profile.name, '往返昵称');
   });
 
+  test('删除账户后关联账单的到账账户引用被清理，SQLite 重载一致', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    final sqlite =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+
+    // 建两个账户：记账账户、到账账户；一笔账单指向记账账户且到账到第二张卡。
+    final fromAcc =
+        repos.accounts.create({'name': '记账卡', 'type': 'fund', 'balance': 100});
+    final toAcc =
+        repos.accounts.create({'name': '到账卡', 'type': 'fund', 'balance': 0});
+    final rec = repos.transactions.add({
+      'type': 'expense',
+      'amount': 20,
+      'accountId': fromAcc.id,
+      'catId': 'food',
+      'date': '2026-09-09',
+      'settlementAccountId': toAcc.id,
+    });
+
+    // 删除到账账户（keepRecords：账单保留，但要清掉指向它的到账账户引用）。
+    final err = store.deleteAccount(toAcc.id, keepRecords: true);
+    expect(err, isNull, reason: 'keepRecords 下应允许删除无直接引用的账户');
+    final rawRec = store.state.raw['records'] as List;
+    final target = rawRec.firstWhere((e) => e is Map && e['id'] == rec.id);
+    expect((target as Map).containsKey('settlementAccountId'), isFalse,
+        reason: '删除账户后账单不得残留指向已删账户的到账引用');
+
+    // 落盘重载后：账户已删、账单仍在、引用仍被清理（无串写、无孤儿引用）。
+    await sqlite.saveAsync(store.state);
+    await sqlite.waitForWrites();
+    final reloaded =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await reloaded.loadAsync();
+    expect(result.status, LoadStatus.ok, reason: '${result.error}');
+    final st = result.state!;
+    expect(_account(st, toAcc.id), isNull);
+    expect(st.records.any((r) => r.id == rec.id), isTrue);
+    final reread = st.records.firstWhere((r) => r.id == rec.id);
+    expect(reread.raw.containsKey('settlementAccountId'), isFalse);
+    await reloaded.waitForWrites();
+  });
+
   test('SQLite 重载后所有模块读回一致（无串写、无丢失）', () async {
     final dbPath = '${dir.path}/youshu.db';
     final keyPath = '${dir.path}/key/icost_data.key';

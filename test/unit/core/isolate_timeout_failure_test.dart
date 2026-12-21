@@ -98,6 +98,58 @@ void main() {
       );
     });
 
+    test('后台任务成功路径：completedTasks 递增、lastLabel 更新、失败数不变', () async {
+      final beforeDone = BackgroundTaskExecutor.instance.completedTasks;
+      final beforeFailed = BackgroundTaskExecutor.instance.failedTasks;
+      final result = await BackgroundTaskExecutor.instance.run<int, int>(
+        entry: _fastTask,
+        message: 9,
+        label: 'iso.success',
+      );
+      expect(result, 18);
+      expect(BackgroundTaskExecutor.instance.completedTasks, beforeDone + 1);
+      expect(BackgroundTaskExecutor.instance.failedTasks, beforeFailed,
+          reason: '成功任务不得计入失败数');
+      expect(BackgroundTaskExecutor.instance.activeTasks, 0);
+      expect(BackgroundTaskExecutor.instance.lastLabel, 'iso.success');
+    });
+
+    test('singleFlight 并发失败：所有等待者收到同一异常，结束后 key 可重试', () async {
+      final f1 = BackgroundTaskExecutor.instance.singleFlight<int>(
+        key: 'iso-concurrent-fail',
+        task: () => BackgroundTaskExecutor.instance.run<int, int>(
+          entry: _slowTask,
+          message: 1,
+          label: 'iso.concurrent.fail',
+          timeout: const Duration(milliseconds: 50),
+        ),
+      );
+      final f2 = BackgroundTaskExecutor.instance.singleFlight<int>(
+        key: 'iso-concurrent-fail',
+        task: () => BackgroundTaskExecutor.instance.run<int, int>(
+          entry: _fastTask,
+          message: 1,
+          label: 'iso.concurrent.fail.2',
+        ),
+      );
+      // 两个订阅者都拿到超时异常；第二个 task 因单飞未真正执行。
+      final results = await Future.wait([
+        f1.then((_) => 'ok', onError: (_) => 'err'),
+        f2.then((_) => 'ok', onError: (_) => 'err')
+      ]);
+      expect(results, ['err', 'err']);
+      await BackgroundTaskExecutor.instance.idle;
+      final retried = await BackgroundTaskExecutor.instance.singleFlight<int>(
+        key: 'iso-concurrent-fail',
+        task: () => BackgroundTaskExecutor.instance.run<int, int>(
+          entry: _fastTask,
+          message: 4,
+          label: 'iso.concurrent.retry',
+        ),
+      );
+      expect(retried, 8, reason: '失败后 key 必须清理，同 key 可重试');
+    });
+
     test('启动链路各后台重活均有超时保护，失败不回主线程同步执行', () {
       final executor =
           File('lib/core/isolate/background_executor.dart').readAsStringSync();

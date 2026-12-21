@@ -48,7 +48,10 @@ class _SavingsPageState extends State<SavingsPage>
   Widget build(BuildContext context) {
     final store = _store;
     if (store == null)
-      return Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+          body: Center(
+              child: appStateView(
+                  state: AppViewState.loading, message: '正在载入账本…')));
     final plans =
         store.state.savingPlans.where((p) => p['archived'] != true).toList();
     final archived =

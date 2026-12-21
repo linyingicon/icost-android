@@ -154,6 +154,34 @@ void main() {
     expect(File(legacy).readAsStringSync(), sealed);
   });
 
+  test('首次启动旧 JSON 损坏：返回 corrupt，不写空账本、不产生迁移记录', () async {
+    final dbPath = '${dir.path}/youshu.db';
+    final keyPath = '${dir.path}/key/icost_data.key';
+    final legacy = '${dir.path}/icost_state.json';
+    Directory('${dir.path}/key').createSync(recursive: true);
+    final key = DataCipher.generateKey();
+    File(keyPath).writeAsStringSync(key);
+    // 无法解密的旧 JSON 原文（不是本密钥的密文、也不是合法明文 JSON）。
+    final brokenLegacy = 'YSC1:%FF-broken-legacy%';
+    File(legacy).writeAsStringSync(brokenLegacy);
+
+    final store =
+        SqliteStateStore(dbPath, legacyPath: legacy, keyPath: keyPath);
+    final result = await store.loadAsync();
+    expect(result.status, LoadStatus.corrupt, reason: '损坏旧 JSON 不得被当成空账本正常启动');
+    expect(result.state, isNull);
+    await store.waitForWrites();
+
+    // 旧文件原文保留；数据库不该被写入空账本或迁移记录。
+    expect(File(legacy).readAsStringSync(), brokenLegacy);
+    final db = await databaseFactory.openDatabase(dbPath);
+    final rows = await db.query('app_state');
+    final hist = await db.query('migration_history');
+    expect(rows, isEmpty, reason: '损坏数据不得写入任何主 payload');
+    expect(hist, isEmpty, reason: '未成功迁移不得写迁移记录');
+    await db.close();
+  });
+
   test('迁移后重载：字段一致且迁移记录幂等（不重复迁移）', () async {
     final dbPath = '${dir.path}/youshu.db';
     final keyPath = '${dir.path}/key/icost_data.key';
