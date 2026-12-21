@@ -94,6 +94,8 @@ void main() {
       expect(engine, contains('resolveSyncConflict'));
       expect(conflictPage, contains('class SyncConflictPage'));
       expect(conflictPage, contains('SyncConflictBanner'));
+      expect(resolver, contains('isConflict'));
+      expect(resolver, contains('isRemoteNewer'));
     });
   });
 
