@@ -134,9 +134,11 @@ extension StoreAccounts on Store {
           ? '信用额度 ${_curSymbol(cur)}${_numText(limit)}'
           : '${a.raw['note'] ?? '自定义账户'}';
     }
-    // Reward+ 的计算来源账户变了：重算未到账信用卡消费的积分归属，
-    // 让勾选/取消立即生效（新纳入的开始算分，移出的清掉积分）。
-    if (a.type == 'rc' && patch.containsKey('rcSourceAccountIds')) {
+    // Reward+ 的计算来源账户 / 2027 特别奖赏登记日变了：重算未到账信用卡消费
+    // 的积分归属与 2027 内地特别奖赏，让勾选 / 登记立即生效。
+    if (a.type == 'rc' &&
+        (patch.containsKey('rcSourceAccountIds') ||
+            patch.containsKey('rcMainland2027RegDate'))) {
       recomputeRcForSourceAccounts();
     }
     return true;

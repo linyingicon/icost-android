@@ -15,8 +15,9 @@ const int kModelSchemaVersion = 2;
 
 /// 规则口径迁移版本（与 `raw['ruleSchemaVersion']` 对应）。
 /// v2 RC 到账明细；v4 RC 余数修复；v5 rcCreditOf 关联；v6 清理系统账单积分；
-/// v7 权益历史数据安全迁移。启动后台迁移与主线程迁移必须共用同一常量。
-const int kRuleSchemaVersionConst = 7;
+/// v7 权益历史数据安全迁移；v8 2027 内地/澳门特别奖赏（登记/月门槛/月封顶）重算待到账积分。
+/// 启动后台迁移与主线程迁移必须共用同一常量。
+const int kRuleSchemaVersionConst = 8;
 
 /// 品牌图标迁移版本（与 `raw['brandIconSchemaVersion']` 对应）。
 const int kBrandIconSchemaVersionConst = 2;

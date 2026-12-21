@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:youshu_app/app/app_controller.dart';
 import 'package:youshu_app/data/models/models.dart';
+import 'package:youshu_app/features/credit_cards/domain/entities/rc_rewards.dart';
 import 'package:youshu_app/features/accounts/presentation/pages/accounts_page.dart';
 
 AppController _fixture() {
@@ -96,14 +97,15 @@ void main() {
     addTearDown(() => tester.view.reset());
 
     final c = seeded();
+    final label = rcMainlandTierTitle(DateTime.now().year);
     await tester.pumpWidget(MaterialApp(
       home: AccountDetailPage(controller: c, account: c.store!.account('rc')!),
     ));
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
-    await tapRow(tester, '内地 / 澳门加码 2%');
+    await tapRow(tester, label);
 
-    expect(find.text('内地 / 澳门加码 2%'), findsOneWidget);
+    expect(find.text(label), findsOneWidget);
     expect(find.textContaining('内地档专属消费'), findsOneWidget);
     expect(find.text('RC +300 分'), findsOneWidget);
     expect(find.textContaining('最红档专属消费'), findsNothing);

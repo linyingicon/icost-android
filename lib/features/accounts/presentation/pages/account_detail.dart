@@ -211,9 +211,13 @@ class AccountDetailPageState extends State<AccountDetailPage> {
         ),
       );
 
-  /// 今年三档奖赏钱额度使用情况：基础 0.4% / 最红 2.4% / 内地澳门 2%
+  /// 今年三档奖赏钱额度使用情况：基础 0.4% / 最红 2.4% /
+  /// 内地澳门 2026 年 2%（半年封顶）、2027 起特别奖赏 2.6%（月满 ¥3,000 后超出部分，月上限 100 分）
   List<Widget> _rcYearStatsContent(bool hide) {
-    final year = DateTime.now().year.toString();
+    final yearNum = DateTime.now().year;
+    final year = yearNum.toString();
+    final is2027 = yearNum >= 2027;
+    final mainlandTitle = rcMainlandTierTitle(yearNum);
     final month = DateTime.now().toString().substring(0, 7);
     num pv(Record r, String k) => num.tryParse('${r.raw[k] ?? 0}') ?? 0;
     num basePts = 0, choicePts = 0, mainlandPts = 0, diningPts = 0;
@@ -247,11 +251,12 @@ class AccountDetailPageState extends State<AccountDetailPage> {
         remainder = r.rcRemainder;
       }
       choiceEligibleYear += pv(r, 'rcChoiceEligible');
-      final mm =
-          int.tryParse(r.date.length >= 7 ? r.date.substring(5, 7) : '') ?? 0;
-      if (r.date.startsWith('${DateTime.now().year}-') &&
-          (mm <= 6 ? 'H1' : 'H2') == half) {
-        mainlandEligibleHalf += pv(r, 'rcMainlandEligible');
+      if (!is2027) {
+        final mm =
+            int.tryParse(r.date.length >= 7 ? r.date.substring(5, 7) : '') ?? 0;
+        if ((mm <= 6 ? 'H1' : 'H2') == half) {
+          mainlandEligibleHalf += pv(r, 'rcMainlandEligible');
+        }
       }
       if (pv(r, 'rcChoicePoints') > 0) {
         choicePts += pv(r, 'rcChoicePoints');
@@ -259,6 +264,10 @@ class AccountDetailPageState extends State<AccountDetailPage> {
       }
       if (pv(r, 'rcMainlandPoints') > 0) {
         mainlandPts += pv(r, 'rcMainlandPoints');
+      }
+      if (is2027
+          ? pv(r, 'rcMainlandEligible') > 0
+          : pv(r, 'rcMainlandPoints') > 0) {
         mainlandSpend += hkd;
       }
       if (pv(r, 'rcDiningPoints') > 0) {
@@ -270,6 +279,22 @@ class AccountDetailPageState extends State<AccountDetailPage> {
     String pts(num v) => hide ? '****' : '${fmtMoney(v)} 分';
     num capOf(String key, num fallback) =>
         num.tryParse('${acc.raw[key] ?? fallback}') ?? fallback;
+
+    // 2027 特别奖赏：已登记 / 未登记 + 本月门槛进度与月积分上限
+    final regDate = '${acc.raw['rcMainland2027RegDate'] ?? ''}'.trim();
+    String mainlandSub(num spend) {
+      if (!is2027) {
+        return '签账 ${money(spend)} · 本半年 ${money(mainlandEligibleHalf)}/${money(capOf('rcMainlandCapSpend', 80000))}';
+      }
+      final threshold =
+          hide ? '****' : '¥${fmtMoney(kRcMainland2027MonthlyThreshold)}';
+      final monthPts = hide
+          ? '****'
+          : '${fmtMoney(monthSum('rcMainlandPoints'))}/${fmtMoney(kRcMainland2027MonthlyCapPoints)} 分';
+      return '签账 ${money(spend)} · ${regDate.isEmpty ? '未登记 Reward+' : '已登记'}'
+          ' · 本月 ${money(monthSum('rcMainlandEligible'))}/$threshold'
+          ' · 本月 $monthPts';
+    }
 
     // 第 7 位是明细页 key：点整行进入该档对应的消费与 RC 明细。
     final rows = [
@@ -284,12 +309,12 @@ class AccountDetailPageState extends State<AccountDetailPage> {
         'choice'
       ),
       (
-        '内地 / 澳门加码 2%',
+        mainlandTitle,
         mainlandSpend,
         mainlandPts,
         pal.green,
         'rcMainlandHalf',
-        0,
+        is2027 ? kRcMainland2027MonthlyCapPoints.toInt() : 0,
         'mainland'
       ),
       (
@@ -309,6 +334,13 @@ class AccountDetailPageState extends State<AccountDetailPage> {
         return cap <= 0 ? 0 : (choiceEligibleYear / cap).toDouble();
       }
       if (key == 'rcMainlandHalf') {
+        if (is2027) {
+          // 2027 特别奖赏：月上限 100 分，进度按本月内地积分占月上限
+          return kRcMainland2027MonthlyCapPoints <= 0
+              ? 0
+              : (monthSum('rcMainlandPoints') / kRcMainland2027MonthlyCapPoints)
+                  .toDouble();
+        }
         final cap = capOf('rcMainlandCapSpend', 80000);
         return cap <= 0 ? 0 : (mainlandEligibleHalf / cap).toDouble();
       }
@@ -367,7 +399,7 @@ class AccountDetailPageState extends State<AccountDetailPage> {
                       final sub = row.$5 == 'rcChoicePoints'
                           ? '签账 ${money(row.$2)} · 今年 ${money(choiceEligibleYear)}/${money(capOf('rcChoiceCapSpend', 100000))}'
                           : row.$5 == 'rcMainlandHalf'
-                              ? '签账 ${money(row.$2)} · 本半年 ${money(mainlandEligibleHalf)}/${money(capOf('rcMainlandCapSpend', 80000))}'
+                              ? mainlandSub(row.$2)
                               : '签账 ${money(row.$2)}'
                                   '${row.$6 > 0 ? ' · 本月 ${fmtMoney(monthSum(row.$5))}/${fmtMoney(row.$6)} 分' : ''}';
                       return <Widget>[

@@ -105,8 +105,8 @@ void main() {
         .firstWhere((r) => r.id == 'restored-legacy');
     expect('${rec.raw['currency']}'.isNotEmpty, isTrue, reason: '恢复的老账单应被补齐币种');
     expect(rec.raw['excludeFromStats'], false, reason: '恢复的老账单应被补齐统计标记');
-    expect(c.store!.state.raw['ruleSchemaVersion'], 7,
-        reason: '应记录已同步的规则版本（当前 v7，含权益数据迁移）');
+    expect(c.store!.state.raw['ruleSchemaVersion'], 8,
+        reason: '应记录已同步的规则版本（当前 v8，含 2027 内地加码重算）');
   });
 
   test('不覆盖用户已有的币种与统计设定', () {
@@ -148,8 +148,8 @@ void main() {
     });
     final c = AppController();
     c.replaceState(IcostState.fromJson(raw));
-    // 版本已升级到 v7，触发迁移
-    expect(c.store!.state.raw['ruleSchemaVersion'], 7);
+    // 版本已升级到 v8，触发迁移
+    expect(c.store!.state.raw['ruleSchemaVersion'], 8);
     final adj =
         c.store!.records.firstWhere((r) => r.id == 'legacy-balance-adj');
     expect(adj.raw.containsKey('rcAccountId'), isFalse,

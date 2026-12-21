@@ -71,6 +71,9 @@ class AccountFormSheetState extends State<AccountFormSheet> {
   /// Reward+ 积分账户的「计算来源账户」：勾选哪些账户的消费计入本积分账户。
   /// 为空表示未配置，沿用卡名自动识别；非空时只认这里勾选的账户。
   List<String> rcSourceAccountIds = <String>[];
+
+  /// 2027 内地/澳门特别奖赏登记日（yyyy-MM-dd）：空 = 未登记，登记日前交易不算
+  String rcMainland2027RegDate = '';
   String ledgerOf = '';
 
   Store get store => widget.controller.store!;
@@ -157,6 +160,7 @@ class AccountFormSheetState extends State<AccountFormSheet> {
     rcSourceAccountIds = a == null || a.raw['rcSourceAccountIds'] is! List
         ? <String>[]
         : (a.raw['rcSourceAccountIds'] as List).map((e) => '$e').toList();
+    rcMainland2027RegDate = '${a?.raw['rcMainland2027RegDate'] ?? ''}'.trim();
     ledgerOf = a?.ledgerOf ?? '';
     // 银行名：只在用户明确从银行选择器选了银行（preset.label）时记录，
     // 用于新建信用卡时触发「是否共享同银行额度」询问；编辑时不弹。
@@ -311,6 +315,7 @@ class AccountFormSheetState extends State<AccountFormSheet> {
             number: true, hint: '选填，如八达通 50 / 公交卡 20；不计入可消费金额'),
       // Reward+ 积分账户：勾选哪些账户的消费计入本积分账户
       if (type == 'rc') _rcSourceAccountsRow(),
+      if (type == 'rc') _rcMainland2027RegRow(),
       if (isHk && (isFund || isCredit)) _multiCurSwitch(),
       // 多币种（含拆分）逐行填写各币种余额；
       // 单币种信用卡也要展示「剩余额度」。
@@ -1265,6 +1270,84 @@ class AccountFormSheetState extends State<AccountFormSheet> {
     );
   }
 
+  /// 2027 内地/澳门特别奖赏：记录 Reward+ 登记日。
+  /// 2027-01-01 起须先登记才享 2.6%，登记当日之前的交易不计入门槛也不享加码。
+  Widget _rcMainland2027RegRow() {
+    final on = rcMainland2027RegDate.isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+      decoration: BoxDecoration(
+          color: pal.surface, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('已登记 2027 内地/澳门特别奖赏'),
+                        style: TextStyle(fontSize: 14, color: pal.label)),
+                    const SizedBox(height: 2),
+                    Text(
+                      on
+                          ? '2027 起每月先满 ¥3,000，超出部分 2.6%，月上限 100 分'
+                          : '未登记：2027 起须在汇丰 Reward+ 登记后才享 2.6%',
+                      style: TextStyle(fontSize: 11, color: pal.tertiary),
+                    ),
+                  ],
+                ),
+              ),
+              icosSwitch(on, (v) {
+                final n = DateTime.now();
+                String two(int x) => x.toString().padLeft(2, '0');
+                setState(() {
+                  rcMainland2027RegDate =
+                      v ? '${n.year}-${two(n.month)}-${two(n.day)}' : '';
+                });
+              }),
+            ],
+          ),
+          if (on)
+            GestureDetector(
+              onTap: _pickRegDate,
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Text('登记日期 $rcMainland2027RegDate（点按修改，登记日前交易不算）',
+                        style: TextStyle(fontSize: 11, color: pal.tint)),
+                    const SizedBox(width: 2),
+                    Icon(Icons.edit_outlined, size: 12, color: pal.tint),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickRegDate() async {
+    final now = DateTime.now();
+    final initial = DateTime.tryParse(rcMainland2027RegDate) ?? now;
+    final picked = await showAppDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2026, 1, 1),
+      lastDate: DateTime(2028, 12, 31),
+    );
+    if (picked == null || !mounted) return;
+    String two(int x) => x.toString().padLeft(2, '0');
+    setState(() {
+      rcMainland2027RegDate =
+          '${picked.year}-${two(picked.month)}-${two(picked.day)}';
+    });
+  }
+
   void _save() {
     final n = name.text.trim();
     if (n.isEmpty) {
@@ -1317,6 +1400,7 @@ class AccountFormSheetState extends State<AccountFormSheet> {
           'ledger': effectiveLedger,
           if (type == 'recharge') 'deposit': inputNumber(deposit.text.trim()),
           if (type == 'rc') 'rcSourceAccountIds': rcSourceAccountIds,
+          if (type == 'rc') 'rcMainland2027RegDate': rcMainland2027RegDate,
         });
       }
       Navigator.pop(context, <String, dynamic>{'_splitAccounts': accounts});
@@ -1372,6 +1456,7 @@ class AccountFormSheetState extends State<AccountFormSheet> {
       'ledger': effectiveLedger,
       if (type == 'recharge') 'deposit': inputNumber(deposit.text.trim()),
       if (type == 'rc') 'rcSourceAccountIds': rcSourceAccountIds,
+      if (type == 'rc') 'rcMainland2027RegDate': rcMainland2027RegDate,
       // 内部标记：选了「共享同银行额度」，保存后由 createAccountFlow 把同银行
       // 已有信用卡并入同一 limitGroup，使额度真正联动。不写入账户 raw。
       if (_didShare && _bankLabel.isNotEmpty) '_shareBank': _bankLabel,

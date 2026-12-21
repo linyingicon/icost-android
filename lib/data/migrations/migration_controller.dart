@@ -31,6 +31,7 @@ class MigrationController {
   // v5：旧版 RC 积分账单缺 rcCreditOf 源单关联
   // v6：清理误算到系统账单上的 RC 积分字段
   // v7：权益历史数据安全迁移（重复券包编号 / 旧代充流水多扣余额）
+  // v8：2027 内地/澳门特别奖赏（须登记 + 月满 ¥3,000 门槛 + 月封顶 100 分）
   static const int kRuleSchemaVersion = kRuleSchemaVersionConst;
   static const int kBrandIconSchemaVersion = kBrandIconSchemaVersionConst;
 

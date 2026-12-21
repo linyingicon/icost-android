@@ -443,6 +443,11 @@ extension StoreRc on Store {
         carryIn = num.tryParse('${o['rcRemainder']}') ?? 0;
       }
     }
+    // 内地/澳门回赠：2026 年及之前 2%（每半年首 HK$80,000 封顶，仅限移动支付）；
+    // 2027-01-01 起改为「特别奖赏」2.6%：须先在 Reward+ 登记、每历月合资格签账
+    // 先满 CNY3,000，超出部分才计 2.6%，每月封顶 $100 奖赏钱（次月重置、不结转）。
+    final mainlandRate = rcMainlandRateForDate(date);
+    final isMainland2027 = date.year >= 2027;
     final points = computeRcPoints(
       amount: hkd,
       currency: currency,
@@ -451,8 +456,9 @@ extension StoreRc on Store {
       travelRate:
           (num.tryParse('${rc.raw['rcTravelGuru'] ?? 0}') ?? 0).toDouble(),
       carryIn: carryIn,
+      // 2027 起内地加码走月度门槛 + 月封顶的单独算法，这里不再按比例直算
+      mainlandRate: isMainland2027 ? 0 : mainlandRate,
     );
-    // 内地/澳门额外 2%：仅限二维码 / 移动支付（Apple Pay、银联二维码、微信支付宝）
     var channel = '${rec['channel'] ?? ''}';
     // 老数据可能只有渠道标签、没有 channel 字段：先按标签反推，
     // 否则补了 Apple Pay 标签仍会被当成「未填渠道」。
@@ -460,27 +466,50 @@ extension StoreRc on Store {
       channel =
           channelFromTagIds([for (final e in rec['tagIds'] as List) '$e']);
     }
-    final mobilePay = channel == 'applepay' ||
-        channel == 'unionpay_qr' ||
-        channel == 'wechat_alipay';
-    // 未填渠道的历史账单按原口径视为移动支付
-    final mobileOk = channel.isEmpty ? true : mobilePay;
-    // 半年制推广，每个推广期首 HK$80,000 签账封顶
-    final mainlandEligible =
-        (currency == 'CNY' || currency == 'MOP') && mobileOk ? hkd : 0;
-    final half = date.month <= 6 ? 'H1' : 'H2';
-    final mainlandCapSpend =
-        num.tryParse('${rc.raw['rcMainlandCapSpend'] ?? 80000}') ?? 80000;
-    final usedMainlandSpend =
-        _rcHalfSum(rc.id, date.year, half, '${rec['id'] ?? ''}');
-    final remainMainlandSpend = mainlandCapSpend <= 0
-        ? hkd
-        : math.max(0, mainlandCapSpend - usedMainlandSpend);
-    final mainland =
-        round2(0.02 * math.min(mainlandEligible, remainMainlandSpend));
+    num mainlandEligible = 0;
+    double mainland = 0;
+    if (isMainland2027) {
+      // 2027 特别奖赏：须已登记（登记日及之后交易），且只认二维码 / 流动支付；
+      // 合资格签账先扣月度 CNY3,000 门槛，超出部分按 2.6% 计分，月封顶 100 分。
+      final eligible = rcMainland2027Registered(rc, recDate) &&
+              (currency == 'CNY' || currency == 'MOP') &&
+              rcMainland2027ChannelOk(channel)
+          ? hkd
+          : 0;
+      mainlandEligible = eligible;
+      final usedEligible = _rcMonthPrecedingSum(rc.id, month,
+          'rcMainlandEligible', recDate, thisCandidateIndex, thisId);
+      final usedPoints = _rcMonthPrecedingSum(rc.id, month, 'rcMainlandPoints',
+          recDate, thisCandidateIndex, thisId);
+      mainland = rcMainland2027Points(
+        eligible: eligible,
+        usedEligible: usedEligible,
+        usedPoints: usedPoints,
+        rate: mainlandRate,
+      );
+    } else {
+      // 内地/澳门加码：仅限二维码 / 移动支付（Apple Pay、银联二维码、微信支付宝）
+      final mobilePay = channel == 'applepay' ||
+          channel == 'unionpay_qr' ||
+          channel == 'wechat_alipay';
+      // 未填渠道的历史账单按原口径视为移动支付
+      final mobileOk = channel.isEmpty ? true : mobilePay;
+      // 半年制推广，每个推广期首 HK$80,000 签账封顶
+      mainlandEligible =
+          (currency == 'CNY' || currency == 'MOP') && mobileOk ? hkd : 0;
+      final half = date.month <= 6 ? 'H1' : 'H2';
+      final mainlandCapSpend =
+          num.tryParse('${rc.raw['rcMainlandCapSpend'] ?? 80000}') ?? 80000;
+      final usedMainlandSpend = _rcHalfSum(rc.id, date.year, half, thisId);
+      final remainMainlandSpend = mainlandCapSpend <= 0
+          ? hkd
+          : math.max(0, mainlandCapSpend - usedMainlandSpend);
+      mainland = round2(
+          mainlandRate * math.min(mainlandEligible, remainMainlandSpend));
+    }
 
     // 最红自主奖赏：每个历年前 HK$100,000 合资格签账额外 2%（最多 2,000 分），
-    // 与内地 2% 同口径，直接按比例计算，不再按 5X 基础积分取整。
+    // 与内地加码同口径，直接按比例计算，不再按 5X 基础积分取整。
     final yourChoice = '${rc.raw['rcYourChoice'] ?? 'overseas'}';
     final matched =
         yourChoice == 'overseas' ? currency != 'HKD' : yourChoice == catKey;
@@ -507,7 +536,7 @@ extension StoreRc on Store {
       usedPoints: diningUsed,
       capPoints: (num.tryParse('${rc.raw['rcDiningCap'] ?? 80}') ?? 80),
       minSpend: (num.tryParse('${rc.raw['rcDiningMin'] ?? 1200}') ?? 1200),
-      endDate: '${rc.raw['rcDiningEnd'] ?? '2026-12-31'}',
+      endDate: '${rc.raw['rcDiningEnd'] ?? '2027-12-31'}',
       date: '${rec['date'] ?? ''}'.length >= 10
           ? '${rec['date']}'.substring(0, 10)
           : '',
@@ -533,8 +562,9 @@ extension StoreRc on Store {
     rec['rcBasePoints'] = points.base;
     rec['rcChoicePoints'] = choice;
     rec['rcChoiceEligible'] = matched ? hkd : 0;
-    // 本笔实际适用的基础档位：0.4 / 2.4 / 4.4（餐饮 3% 另计）
-    rec['rcRate'] = 0.4 + (choice > 0 ? 2.0 : 0) + (mainland > 0 ? 2.0 : 0);
+    // 本笔实际适用的基础档位：0.4 / 2.4 / 4.4（2027 内地 5.0）；餐饮 3% 另计
+    rec['rcRate'] =
+        0.4 + (choice > 0 ? 2.0 : 0) + (mainland > 0 ? mainlandRate * 100 : 0);
     rec['rcMainlandPoints'] = mainland;
     rec['rcMainlandEligible'] = mainlandEligible;
     rec['rcTravelPoints'] = points.travel;
@@ -595,6 +625,27 @@ extension StoreRc on Store {
       final raw = r.raw;
       if ('${raw['id'] ?? ''}' == exceptId) continue;
       if (!'${raw['date'] ?? ''}'.startsWith(month)) continue;
+      sum += num.tryParse('${raw[field] ?? 0}') ?? 0;
+    }
+    return sum;
+  }
+
+  /// 同一 RC 账户、同一月份内「排在本笔之前」的某字段累计。
+  /// 2027 特别奖赏按交易先后逐笔占用月门槛与月上限，不能把同月后序记录也算进来，
+  /// 否则每笔都会重复扣门槛 / 重复用额度。
+  num _rcMonthPrecedingSum(String rcId, String month, String field,
+      String recDate, int thisCandidateIndex, String exceptId) {
+    num sum = 0;
+    final list = index.rcAccountRecords(rcId);
+    for (var i = 0; i < list.length; i++) {
+      final raw = list[i].raw;
+      if ('${raw['id'] ?? ''}' == exceptId) continue;
+      final d = '${raw['date'] ?? ''}';
+      if (!d.startsWith(month)) continue;
+      if (d.compareTo(recDate) > 0) continue;
+      if (thisCandidateIndex >= 0 && d == recDate && i > thisCandidateIndex) {
+        continue;
+      }
       sum += num.tryParse('${raw[field] ?? 0}') ?? 0;
     }
     return sum;

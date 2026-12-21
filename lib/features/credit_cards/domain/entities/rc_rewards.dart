@@ -9,9 +9,85 @@ import 'package:youshu_app/data/models/models.dart';
 /// · 港币 / 人民币按 1:1 折算
 /// · 基础 0.4%：每 HK$250 得 1 分，按账单月净消费总额取整
 ///   （月内零头累计到下笔，月初清零；与汇丰月结单实际口径一致）
-/// · 最红自主奖赏：命中选定类别时额外 2%（合计 2.4%），与内地 2% 同口径
-/// · 内地 / 澳门移动支付：额外 2%（按人民币 / 澳门币交易识别）
+/// · 最红自主奖赏：命中选定类别时额外 2%（合计 2.4%），与内地加码同口径
+/// · 内地 / 澳门移动支付：2026 年及之前额外 2%（每半年首 HK$80,000 封顶）
+/// · 2027 特别奖赏：额外 2.6%，须先在 Reward+ 登记（登记日及之后交易）、
+///   每历月合资格签账先满 CNY3,000，超出部分才按 2.6% 计分，每月封顶 100 分
+///   （次月重置、不结转）；只认二维码（Reward+ / 云闪付）与 Apple Pay，
+///   微信 / 支付宝直接绑卡、实体刷卡与港币本地签账不计
 /// · Travel Guru：外币额外按账户配置的百分比（0–6%）
+///
+/// 2027 新规（2027-01-01 起）：最红自主奖赏仍最高 2.4%（全年首 HK$100,000
+/// 合资格签账）；与内地特别奖赏叠加，达标后边际合计最高 5%。
+
+/// 内地 / 澳门合资格二维码 / 流动支付加码：2026 年 2%，2027-01-01 起 2.6%。
+const double kRcMainlandRate2026 = 0.02;
+const double kRcMainlandRate2027 = 0.026;
+
+/// 2027 特别奖赏：每历月先刷满 CNY3,000，超出部分才按 2.6% 计分。
+const double kRcMainland2027MonthlyThreshold = 3000;
+
+/// 2027 特别奖赏：每月封顶 $100「奖赏钱」（次月重置、不结转）。
+const double kRcMainland2027MonthlyCapPoints = 100;
+
+/// 指定消费日期适用的内地 / 澳门加码比例（2027-01-01 起 2.6%，此前 2%）。
+double rcMainlandRateForDate(DateTime date) =>
+    date.year >= 2027 ? kRcMainlandRate2027 : kRcMainlandRate2026;
+
+/// 指定年份适用的内地 / 澳门加码比例（年度汇总文案用）。
+double rcMainlandRateForYear(int year) =>
+    year >= 2027 ? kRcMainlandRate2027 : kRcMainlandRate2026;
+
+/// 比例转百分比文案：0.02 → '2'，0.026 → '2.6'。
+String rcRateText(double rate) {
+  final pct = rate * 100;
+  return (pct - pct.roundToDouble()).abs() < 1e-9
+      ? '${pct.round()}'
+      : pct.toStringAsFixed(1);
+}
+
+/// 账户年度额度卡的档位标题：2026 年及之前叫「加码」，2027 起为「特别奖赏」。
+String rcMainlandTierTitle(int year) {
+  final rate = rcRateText(rcMainlandRateForYear(year));
+  return year >= 2027 ? '内地 / 澳门特别奖赏 $rate%' : '内地 / 澳门加码 $rate%';
+}
+
+/// 2027 特别奖赏只认二维码（Reward+ / 云闪付）与流动电话付款（Apple Pay）：
+/// 微信 / 支付宝直接绑卡、实体刷卡等一概不计入门槛也不享 2.6%。
+bool rcMainland2027ChannelOk(String channel) =>
+    channel == 'applepay' || channel == 'unionpay_qr';
+
+/// 2027 特别奖赏是否已在 Reward+ 登记：登记当日及之后的交易才算。
+bool rcMainland2027Registered(Account? rc, String dateYmd) {
+  final reg = '${rc?.raw['rcMainland2027RegDate'] ?? ''}'.trim();
+  if (reg.isEmpty) return false;
+  final d = dateYmd.length >= 10 ? dateYmd.substring(0, 10) : dateYmd;
+  if (d.length < 10) return false;
+  return d.compareTo(reg) >= 0;
+}
+
+/// 2027 内地 / 澳门特别奖赏单笔积分：
+/// 每历月合资格签账先扣 CNY3,000 门槛，仅超出部分按 [rate] 计分；
+/// 每月累计积分封顶 [capPoints]（100 分），次月重置、不结转。
+/// [usedEligible] / [usedPoints] 为同账户、同历月内排在本笔之前的累计值。
+double rcMainland2027Points({
+  required num eligible,
+  required num usedEligible,
+  required num usedPoints,
+  double rate = kRcMainlandRate2027,
+  double threshold = kRcMainland2027MonthlyThreshold,
+  double capPoints = kRcMainland2027MonthlyCapPoints,
+}) {
+  if (eligible <= 0) return 0;
+  final before = math.max(0.0, usedEligible - threshold);
+  final after = math.max(0.0, usedEligible + eligible - threshold);
+  final over = after - before;
+  if (over <= 0) return 0;
+  final remain = math.max(0.0, capPoints - usedPoints);
+  if (remain <= 0) return 0;
+  return _round2(math.min(_round2(over * rate), remain));
+}
+
 class RcPoints {
   final num base;
   final num choice;
@@ -65,6 +141,7 @@ RcPoints computeRcPoints({
   required String yourChoice,
   required double travelRate,
   num carryIn = 0,
+  double mainlandRate = kRcMainlandRate2026,
 }) {
   final hkd = amount <= 0 ? 0.0 : amount.toDouble();
   final base = ((carryIn + hkd) / 250).floor();
@@ -72,15 +149,16 @@ RcPoints computeRcPoints({
   final matched =
       yourChoice == 'overseas' ? overseas : yourChoice == categoryKey;
   final choice = matched ? _round2(hkd * 0.02) : 0;
-  final mainland =
-      (currency == 'CNY' || currency == 'MOP') ? _round2(hkd * 0.02) : 0.0;
+  final mainland = (currency == 'CNY' || currency == 'MOP')
+      ? _round2(hkd * mainlandRate)
+      : 0.0;
   final travel =
       overseas && travelRate > 0 ? _round2(hkd * travelRate / 100) : 0.0;
   return RcPoints(base.toDouble(), choice.toDouble(), mainland, travel);
 }
 
-/// 中国内地餐饮额外 3%：需当月内地累计签账满 HK$1,200，每月上限 80 分，
-/// 推广期至 2026-12-31（以官网当期条款为准）。
+/// 中国内地餐饮额外 3%：需当月内地累计签账满 HK$1,200，每月上限 80 分。
+/// 当前按 3% 延续到 2027-12-31（2027 年细则先如此，后续再按官网条款完善）。
 num rcDiningPoints({
   required num amount,
   required String currency,
@@ -89,7 +167,7 @@ num rcDiningPoints({
   required num usedPoints,
   num capPoints = 80,
   num minSpend = 1200,
-  String endDate = '2026-12-31',
+  String endDate = '2027-12-31',
   String date = '',
 }) {
   if (currency != 'CNY' || categoryKey != 'dining') return 0;

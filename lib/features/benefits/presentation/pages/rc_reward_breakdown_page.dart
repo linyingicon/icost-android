@@ -8,6 +8,7 @@ import 'package:youshu_app/shared/formatters/formatters.dart';
 import 'package:youshu_app/shared/theme/app_colors.dart';
 import 'package:youshu_app/features/records/presentation/pages/record_detail_page.dart';
 import 'package:youshu_app/features/records/presentation/widgets/record_face.dart';
+import 'package:youshu_app/features/credit_cards/domain/entities/rc_rewards.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
 
 /// 从 Reward+「积分总览」某一档进入：看这一档今年对应的消费与 RC。
@@ -72,6 +73,8 @@ RcRewardTierData rcRewardTierData({
 }) {
   final now = DateTime.now();
   final half = now.month <= 6 ? 'H1' : 'H2';
+  final currentMonth = now.toString().substring(0, 7);
+  final is2027 = year >= 2027;
   final field = _pointsField(key);
   final out = <Record>[];
   num spend = 0, points = 0, eligible = 0;
@@ -80,7 +83,12 @@ RcRewardTierData rcRewardTierData({
     if ('${r.raw['rcAccountId'] ?? ''}' != accountId) continue;
     if (!r.date.startsWith('$year')) continue;
     final pts = _pv(r, field);
-    if (key != 'base' && pts <= 0) continue;
+    if (key != 'base' && pts <= 0) {
+      // 2027 内地特别奖赏：达标前的合资格签账积分为 0，也属于门槛累计消费
+      final beforeThreshold =
+          key == 'mainland' && is2027 && _pv(r, 'rcMainlandEligible') > 0;
+      if (!beforeThreshold) continue;
+    }
     final hkd = (r.currency == 'HKD' || r.currency == 'CNY')
         ? r.amount
         : store.convert(r.amount, r.currency, 'HKD');
@@ -89,10 +97,17 @@ RcRewardTierData rcRewardTierData({
     points += pts;
     if (key == 'choice') eligible += _pv(r, 'rcChoiceEligible');
     if (key == 'mainland') {
-      final mm =
-          int.tryParse(r.date.length >= 7 ? r.date.substring(5, 7) : '') ?? 0;
-      if ((mm <= 6 ? 'H1' : 'H2') == half) {
-        eligible += _pv(r, 'rcMainlandEligible');
+      if (is2027) {
+        // 2027 特别奖赏按历月重置门槛与月上限，这里只汇总当前月合资格签账
+        if (r.date.startsWith(currentMonth)) {
+          eligible += _pv(r, 'rcMainlandEligible');
+        }
+      } else {
+        final mm =
+            int.tryParse(r.date.length >= 7 ? r.date.substring(5, 7) : '') ?? 0;
+        if ((mm <= 6 ? 'H1' : 'H2') == half) {
+          eligible += _pv(r, 'rcMainlandEligible');
+        }
       }
     }
   }
@@ -132,6 +147,19 @@ class _RcRewardBreakdownPageState extends State<RcRewardBreakdownPage> {
         return '今年签账 ${money(data.eligible, hide)} / 上限 '
             '${money(capOf('rcChoiceCapSpend', 100000), hide)}';
       case 'mainland':
+        final now = DateTime.now();
+        if (now.year >= 2027) {
+          final month = now.toString().substring(0, 7);
+          final reg = '${acc?.raw['rcMainland2027RegDate'] ?? ''}'.trim();
+          num monthPts = 0;
+          for (final r in data.records) {
+            if (r.date.startsWith(month))
+              monthPts += _pv(r, 'rcMainlandPoints');
+          }
+          return '2027 特别奖赏${reg.isEmpty ? ' · 未登记 Reward+' : ''}：'
+              '本月合资格签账 ${money(data.eligible, hide)} / 门槛 ¥${hide ? '****' : fmtMoney(kRcMainland2027MonthlyThreshold)}'
+              ' · 本月积分 ${hide ? '****' : '${fmtMoney(monthPts)}/${fmtMoney(kRcMainland2027MonthlyCapPoints)}'} 分';
+        }
         return '本半年签账 ${money(data.eligible, hide)} / 上限 '
             '${money(capOf('rcMainlandCapSpend', 80000), hide)}';
       case 'dining':
@@ -179,7 +207,10 @@ class _RcRewardBreakdownPageState extends State<RcRewardBreakdownPage> {
                           fontWeight: FontWeight.w700,
                           color: pal.label)),
                   const Spacer(),
-                  Text(tr('仅含产生该档积分的消费'),
+                  Text(
+                      tr(widget.tierKey == 'mainland' && year >= 2027
+                          ? '含达标前合资格签账'
+                          : '仅含产生该档积分的消费'),
                       style: TextStyle(fontSize: 10, color: pal.tertiary)),
                 ],
               ),

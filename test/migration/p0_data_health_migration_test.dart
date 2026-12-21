@@ -11,7 +11,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('P0-04 数据迁移安全', () {
-    test('后台启动迁移与主线程迁移共用同一规则版本，避免 v7 迁移被跳过', () {
+    test('后台启动迁移与主线程迁移共用同一规则版本，避免迁移被跳过', () {
       final result = runBootMigrations(jsonEncode(<String, dynamic>{
         'version': 1,
         'records': <dynamic>[],
@@ -24,7 +24,7 @@ void main() {
       final out = IcostState.fromJson(
           jsonDecode(result['state'] as String) as Map<String, dynamic>);
       expect(out.raw['ruleSchemaVersion'], kRuleSchemaVersionConst);
-      expect(out.raw['ruleSchemaVersion'], 7);
+      expect(out.raw['ruleSchemaVersion'], 8);
       expect(result.containsKey('errors'), isTrue);
     });
 

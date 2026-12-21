@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:youshu_app/app/app_controller.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
 import 'package:youshu_app/features/credit_cards/domain/entities/credit_share.dart';
+import 'package:youshu_app/features/credit_cards/domain/entities/rc_rewards.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/core/utils/money.dart';
 import 'package:youshu_app/features/investments/data/stock.dart';

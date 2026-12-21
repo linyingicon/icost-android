@@ -151,7 +151,7 @@ void main() {
       expect(b.rcPoints, 4, reason: '最红与内地半年额度均已用完，只剩基础 4');
     });
 
-    test('内地/澳门 2% 每半年首 HK\$80,000 封顶，下半年重新计算', () {
+    test('内地/澳门加码每半年首 HK\$80,000 封顶，下半年重新计算', () {
       final s = _store();
       final a = s.addRecord({
         'type': 'expense',
@@ -173,15 +173,19 @@ void main() {
         'date': '2026-12-02T10:00',
       });
       expect(b.raw['rcMainlandPoints'], 0, reason: '本半年额度已用完');
+      // 2027 年起改走「特别奖赏」：须登记，先满 ¥3,000 后超出部分 2.6%
+      s.account('rc')!.raw['rcMainland2027RegDate'] = '2026-12-20';
       final c = s.addRecord({
         'type': 'expense',
-        'amount': 1000,
+        'amount': 4000,
         'currency': 'CNY',
         'accountId': 'pulse',
         'catId': 'shopping',
+        'channel': 'applepay',
         'date': '2027-01-05T10:00',
       });
-      expect(c.raw['rcMainlandPoints'], 20, reason: '新推广期重新计算');
+      expect(c.raw['rcMainlandPoints'], 26,
+          reason: '2027 特别奖赏：先满 ¥3,000，超出 1,000 × 2.6%');
     });
 
     test('内地 2% 只认移动支付，线下刷卡不享', () {
