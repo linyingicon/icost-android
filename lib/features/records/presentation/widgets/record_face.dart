@@ -1,5 +1,5 @@
 import 'package:youshu_app/data/models/category_icons.dart'
-    show autoCategoryIconFor;
+    show autoCategoryIconFor, categoryLinearIconFor;
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/data/datasources/store.dart';
 
@@ -31,7 +31,7 @@ class RecordFace {
   });
 
   final String name;
-  final String icon; // assets/icons/cat_*.webp，可为空
+  final String icon; // lbadge:<emoji>:<底色>，与分类线性图标同风格；可为空
   final String color; // #RRGGBB
   final bool isSystem;
 }
@@ -42,7 +42,7 @@ RecordFace recordFace(Store store, Record r) {
     final pending = r.raw['rcPendingRecord'] == true;
     return RecordFace(
       name: pending ? 'RC 预计积分' : 'RC 积分入账',
-      icon: 'assets/icons/cat_giftmoney.webp',
+      icon: 'lbadge:🎁:#FCE8E6',
       color: '#E0473C',
       isSystem: true,
     );
@@ -52,18 +52,21 @@ RecordFace recordFace(Store store, Record r) {
   if (r.raw['stockPnl'] == true || r.extra['stockPnl'] == true) {
     return RecordFace(
       name: r.note.isEmpty ? '股票当日盈亏' : r.note,
-      icon: 'assets/icons/cat_invest.webp',
+      icon: 'lbadge:📈:#E8EDF8',
       color: '#3F4F7A',
       isSystem: true,
     );
   }
-  // 手续费 / 优惠：由主账单拆分出的独立账单，统一名称与图标，
-  // 避免落到默认分类上显示成「餐饮」
+  // 手续费 / 优惠 / 换汇损益：由主账单拆分出的独立账单，统一名称与线性图标，
+  // 避免落到默认分类上显示成「餐饮」，也不再留旧版彩色插画。
   if (r.raw['companionOf'] != null) {
     final isFee = r.note == '手续费';
+    final isFxPnl = r.raw['fxPnl'] == true;
     return RecordFace(
       name: r.note.isEmpty ? (isFee ? '手续费' : '优惠') : r.note,
-      icon: 'assets/icons/cat_other.webp',
+      icon: isFxPnl
+          ? 'lbadge:💰:#E7F4CE'
+          : (isFee ? 'lbadge:🧾:#E3E7F7' : 'lbadge:🎟️:#D6F0F0'),
       color: isFee ? '#7C8DB5' : '#1E9E63',
     );
   }
@@ -119,11 +122,14 @@ RecordFace recordFace(Store store, Record r) {
         break;
       }
     }
+    final otherIcon = other?.icon ?? '';
+    // 分类表若仍是旧版 cat_*.webp 插画，系统账单不跟着沿用，统一走线性图标
+    final adjustIcon = otherIcon.isEmpty || otherIcon.endsWith('.webp')
+        ? categoryLinearIconFor('其他')
+        : otherIcon;
     return RecordFace(
       name: isAdjust ? '余额调整' : '账户创建',
-      icon: isAdjust
-          ? (other?.icon ?? 'assets/icons/cat_other.webp')
-          : 'assets/icons/cat_giftmoney.webp',
+      icon: isAdjust ? adjustIcon : 'lbadge:🎁:#FCE8E6',
       color: (isAdjust && other != null && other.color.isNotEmpty)
           ? other.color
           : '#34A853',
@@ -135,10 +141,10 @@ RecordFace recordFace(Store store, Record r) {
     // 信用卡 → 信用卡、信用卡 → 储蓄卡仍是普通转账，不在此列。
     if (isRepaymentTransfer(store, r)) {
       return const RecordFace(
-          name: '还款', icon: 'assets/icons/cat_transfer.webp', color: '#7C8DB5');
+          name: '还款', icon: 'lbadge:💳:#D9E9FB', color: '#7C8DB5');
     }
     return const RecordFace(
-        name: '转账', icon: 'assets/icons/cat_transfer.webp', color: '#7C8DB5');
+        name: '转账', icon: 'lbadge:💳:#D9E9FB', color: '#7C8DB5');
   }
   // 分类必须精确命中：store.category() 找不到时会兜底第一个分类（通常为餐饮），
   // 导致系统自动生成的报销、权益押金/充电/卖券等流水图标和名称全变成餐饮。
