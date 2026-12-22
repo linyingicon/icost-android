@@ -328,6 +328,13 @@ extension StoreRecords on Store {
     if (discountSide == 'to' && discount > 0) {
       diff -= convert(discount, srcCur, base);
     }
+    // 含费用明细：把手续费 / 优惠折算到本币，算出真正「含费用净损益」。
+    // 这里的 diff 已剔除费用（纯汇率差），损益金额与收支统计口径保持不变，
+    // 明细只写入从属账单供详情页展示，避免与独立的手续费 / 优惠账单重复统计。
+    final feeBase = fee > 0 ? round2(convert(fee, srcCur, base)) : 0.0;
+    final discountBase =
+        discount > 0 ? round2(convert(discount, srcCur, base)) : 0.0;
+    final netPnl = round2(diff - feeBase + discountBase);
     diff = round2(diff);
     // 金额过小（舍入差 / 仅手续费）不生成汇兑账单
     if (diff.abs() < 0.01) return;
@@ -353,6 +360,9 @@ extension StoreRecords on Store {
       'noBalance': true,
       'fee': 0.0,
       'discount': 0,
+      if (feeBase > 0) 'fxFeeBase': feeBase,
+      if (discountBase > 0) 'fxDiscountBase': discountBase,
+      if (feeBase > 0 || discountBase > 0) 'fxNetPnl': netPnl,
     };
     // 插到转账主单之后：保证刚保存的主单仍是列表第一条（与手续费单在主单前
     // 的排序不同，换汇损益不参与金额构成，仅作损益留痕）。

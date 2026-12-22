@@ -543,6 +543,51 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     _toast('已改为 ${fmtMoney(v)} 分');
   }
 
+  /// 换汇损益含费用明细：展示主单的手续费 / 优惠与含费用净损益。
+  /// 仅作说明，不改变损益账单金额与收支统计口径（费用仍由独立账单计入）。
+  Widget? _fxPnlBreakdownCard(Record r) {
+    if (r.raw['fxPnl'] != true) return null;
+    final fee = num.tryParse('${r.raw['fxFeeBase'] ?? 0}') ?? 0;
+    final disc = num.tryParse('${r.raw['fxDiscountBase'] ?? 0}') ?? 0;
+    if (fee <= 0 && disc <= 0) return null;
+    final net = num.tryParse('${r.raw['fxNetPnl'] ?? 0}') ?? 0;
+    final hide = store.state.hideAmounts;
+    String money(num v) =>
+        hide ? '****' : '${symbolOf(r.currency)}${fmtMoney(v)}';
+    final parts = <String>[
+      if (fee > 0) '手续费 ${money(fee)}',
+      if (disc > 0) '优惠 ${money(disc)}',
+    ];
+    final netText = hide ? '****' : '${net >= 0 ? '+' : '-'}${money(net.abs())}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: pal.blueSoft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('含费用明细',
+                style: TextStyle(fontSize: 12, color: pal.secondary)),
+            const SizedBox(height: 4),
+            Text(parts.join(' · '),
+                style: TextStyle(fontSize: 12.5, color: pal.label)),
+            const SizedBox(height: 2),
+            Text('含费用净损益 $netText',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: net >= 0 ? pal.posGreen : pal.red)),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// RC 积分入账账单：一列显示「总积分 / 已获得积分」，并可跳到原消费账单。
   /// 积分口径与外部流水、积分总览共用 rcSettledPoints / rcPostablePoints。
   Widget? _rcCreditSummaryCard(Record credit) {
@@ -1082,6 +1127,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 Text('${r.raw['installment']} 期',
                     style: TextStyle(fontSize: 14, color: pal.label))),
         ]),
+        if (_fxPnlBreakdownCard(r) case final fxCard?) fxCard,
         if (_rcCreditSummaryCard(r) case final rcCard?) rcCard,
         if (r.type == 'transfer' &&
             (r.raw['xborder'] == true ||
