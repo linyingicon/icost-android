@@ -527,33 +527,48 @@ class _AssetsPageState extends State<AssetsPage>
                 label: Text('已归档账户 · $archivedCount'),
               ),
             if (cash.isNotEmpty)
-              _section('资金账户', [for (final a in cash) _accRow(store, a)],
+              _section('资金账户', [
+                for (var i = 0; i < cash.length; i++)
+                  _accRow(store, cash[i], showTopDivider: i > 0),
+              ],
                   key: 'cash',
                   total:
                       cash.fold<double>(0, (s, a) => s + store.accTotalBase(a)),
                   symbol: symbol),
             if (credits.isNotEmpty)
-              _section('信用账户', [for (final a in credits) _creditRow(store, a)],
+              _section('信用账户', [
+                for (var i = 0; i < credits.length; i++)
+                  _creditRow(store, credits[i], showTopDivider: i > 0),
+              ],
                   key: 'credit',
                   total: credits.fold<double>(
                       0, (s, a) => s + store.accTotalBase(a)),
                   symbol: symbol,
                   isDebt: true),
             if (recharge.isNotEmpty)
-              _section('充值账户', [for (final a in recharge) _accRow(store, a)],
+              _section('充值账户', [
+                for (var i = 0; i < recharge.length; i++)
+                  _accRow(store, recharge[i], showTopDivider: i > 0),
+              ],
                   key: 'recharge',
                   total: recharge.fold<double>(
                       0, (s, a) => s + store.accTotalBase(a)),
                   symbol: symbol),
             if (invest.isNotEmpty)
-              _section('理财账户', [for (final a in invest) _accRow(store, a)],
+              _section('理财账户', [
+                for (var i = 0; i < invest.length; i++)
+                  _accRow(store, invest[i], showTopDivider: i > 0),
+              ],
                   key: 'invest',
                   total: invest.fold<double>(
                       0, (s, a) => s + store.accTotalBase(a)),
                   symbol: symbol),
             if (points.isNotEmpty)
-              _section('积分账户',
-                  [for (final a in points) _accRow(store, a, muted: true)],
+              _section('积分账户', [
+                for (var i = 0; i < points.length; i++)
+                  _accRow(store, points[i],
+                      muted: true, showTopDivider: i > 0),
+              ],
                   key: 'points',
                   total: points.fold<double>(
                       0, (s, a) => s + store.accTotalBase(a)),
@@ -829,8 +844,65 @@ class _AssetsPageState extends State<AssetsPage>
     }
   }
 
+  /// 账户展示名末尾的 4 位尾号（兼容全角/半角括号），如「信用卡 (3748)」。
+  static final RegExp _cardTail4 = RegExp(r'[（(]\s*(\d{4})\s*[）)]$');
+
+  /// 把账户名拆成「主体 + 尾号」：既兼容模型自动追加的 cardSuffix，
+  /// 也兼容用户直接把尾号写进名称的情况。资产页用尾号胶囊单独排版，
+  /// 避免长名称折行、尾号被省略号吃掉。
+  (String, String) _splitAccountName(Account a) {
+    final suffix = a.cardSuffix;
+    if (suffix.isNotEmpty) {
+      final digits = _cardTail4.firstMatch(suffix)?.group(1);
+      return (a.displayNameBase.trim(), digits ?? '');
+    }
+    final m = _cardTail4.firstMatch(a.displayName);
+    if (m != null) {
+      return (a.displayName.substring(0, m.start).trim(), m.group(1) ?? '');
+    }
+    return (a.displayName, '');
+  }
+
+  /// 各分组账户行共用的标题：单行主体名 + 浅灰尾号胶囊。
+  Widget _accountNameLine(Account a) {
+    final (base, tail) = _splitAccountName(a);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            base,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w500, color: pal.label),
+          ),
+        ),
+        if (tail.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: pal.bg,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              tail,
+              style: TextStyle(
+                  fontSize: 10,
+                  color: pal.tertiary,
+                  fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _accRow(Store store, Account a,
-      {bool muted = false, num? amountOverride, String? subOverride}) {
+      {bool muted = false,
+      num? amountOverride,
+      String? subOverride,
+      bool showTopDivider = false}) {
     final base = store.baseCurrency();
     // dueDate 在数据里可能是空串（非应收/应付账户），空串要按“没有到期日”处理，
     // 否则副标题会多出一个孤零零的「到期」。
@@ -839,8 +911,13 @@ class _AssetsPageState extends State<AssetsPage>
     final overdue = due != null && due.compareTo(todayDateKey()) < 0;
     final key = _accKeys.putIfAbsent(a.id, () => GlobalKey());
     final highlight = a.id == _highlightId;
+    final balanceBase = store.accTotalBase(a);
     return Container(
       key: key,
+      decoration: showTopDivider
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: pal.separator, width: 0.5)))
+          : null,
       child: SwipeActions(
         onTap: () => _openDetail(a),
         actions: _accountSwipeActions(a),
@@ -848,18 +925,16 @@ class _AssetsPageState extends State<AssetsPage>
             ? Color.alphaBlend(pal.tint.withValues(alpha: 0.12), pal.surface)
             : pal.surface,
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
             children: [
               accountTypeIcon(a.type, a.icon, size: 34, glyphSize: 18),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.displayName,
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w500)),
+                    _accountNameLine(a),
                     const SizedBox(height: 2),
                     Text(
                       subOverride ??
@@ -875,7 +950,7 @@ class _AssetsPageState extends State<AssetsPage>
                   ],
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Flexible(
                 flex: 0,
                 child: Column(
@@ -893,11 +968,13 @@ class _AssetsPageState extends State<AssetsPage>
                                   // 不再把折成本币的数值套上外币符号。
                                   : '${symbolOf(a.currency)}${fmtMoney(store.accTotalIn(a))}')),
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: muted || amountOverride != null
+                        color: muted ||
+                                amountOverride != null ||
+                                balanceBase.abs() < 0.005
                             ? pal.secondary
-                            : (store.accTotalBase(a) < 0 ? pal.red : pal.label),
+                            : (balanceBase < 0 ? pal.red : pal.label),
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -929,7 +1006,7 @@ class _AssetsPageState extends State<AssetsPage>
     );
   }
 
-  Widget _creditRow(Store store, Account a) {
+  Widget _creditRow(Store store, Account a, {bool showTopDivider = false}) {
     final usage = store
         .creditUtilizations()
         .where((u) => u.account.id == a.id)
@@ -962,10 +1039,29 @@ class _AssetsPageState extends State<AssetsPage>
     }
     final avail = (usage?.available ?? 0).toDouble();
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
+    final barColor =
+        ratio > 0.8 ? pal.red : (ratio > 0.6 ? pal.orange : pal.posGreen);
+    final pctColor = ratio > 0.8
+        ? pal.red
+        : (ratio > 0.6 ? pal.orange : pal.secondary);
     final key = _accKeys.putIfAbsent(a.id, () => GlobalKey());
     final highlight = a.id == _highlightId;
+    // used = -余额：欠款为正、溢缴款为负。溢缴款按正向资产展示；
+    // 零欠款不再显示成红色 -¥0.00，改用中性灰 ¥0.00。
+    final amountText = used < -0.005
+        ? '溢缴 $symbol${fmtMoney(used.abs())}'
+        : (used.abs() < 0.005
+            ? '$symbol${fmtMoney(0)}'
+            : '-$symbol${fmtMoney(used)}');
+    final amountColor = used < -0.005
+        ? pal.green
+        : (used.abs() < 0.005 ? pal.secondary : pal.red);
     return Container(
       key: key,
+      decoration: showTopDivider
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: pal.separator, width: 0.5)))
+          : null,
       child: SwipeActions(
         onTap: () => _openDetail(a),
         actions: _accountSwipeActions(a),
@@ -973,77 +1069,76 @@ class _AssetsPageState extends State<AssetsPage>
             ? Color.alphaBlend(pal.tint.withValues(alpha: 0.12), pal.surface)
             : pal.surface,
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 9),
-          child: Column(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  accountTypeIcon(a.type, a.icon, size: 34, glyphSize: 18),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(a.displayName,
-                            style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w400)),
-                        SizedBox(height: 2),
-                        Text('信用卡 · $subText',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 10.5, color: pal.secondary)),
-                      ],
+              accountTypeIcon(a.type, a.icon, size: 34, glyphSize: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _accountNameLine(a),
+                    const SizedBox(height: 2),
+                    Text(
+                      subText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: pal.secondary),
                     ),
-                  ),
-                  SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      // used = -余额：欠款为正、溢缴款为负。溢缴款要按正向资产展示，
-                      // 不能再套「-」前缀渲染成 -¥-500 的双负号红字（账户详情已是溢缴口径）。
-                      Text(
-                          store.state.hideAmounts
-                              ? '****'
-                              : (used < -0.005
-                                  ? '溢缴 $symbol${fmtMoney(used.abs())}'
-                                  : '-$symbol${fmtMoney(used)}'),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: used < -0.005 ? pal.green : pal.red,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          )),
-                      const SizedBox(height: 2),
-                      Text(
-                        store.state.hideAmounts
-                            ? '****'
-                            : '可用 $symbol${fmtMoney(avail < 0 ? 0 : avail)}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: pal.tertiary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    if (total > 0) ...[
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 3,
+                          backgroundColor: pal.bg,
+                          valueColor: AlwaysStoppedAnimation<Color>(barColor),
                         ),
                       ),
                     ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-              if (total > 0)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(44, 6, 0, 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: ratio,
-                      minHeight: 4,
-                      backgroundColor: pal.bg,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        ratio > 0.8 ? pal.red : pal.posGreen,
-                      ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    store.state.hideAmounts ? '****' : amountText,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: amountColor,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    store.state.hideAmounts
+                        ? '****'
+                        : '可用 $symbol${fmtMoney(avail < 0 ? 0 : avail)}',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: pal.tertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (total > 0) ...[
+                    const SizedBox(height: 7),
+                    Text(
+                      '已用 ${(ratio * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: pctColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
