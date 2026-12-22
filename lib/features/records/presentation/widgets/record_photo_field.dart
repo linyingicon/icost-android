@@ -101,9 +101,22 @@ Future<void> showRecordPhotoMenu(
     ),
   );
   if (picked == _kPickGallery || picked == _kPickCamera) {
-    final path = await RecordPhotoService.pickAndSave(
-        picked == _kPickCamera ? ImageSource.camera : ImageSource.gallery);
-    if (path != null) onChanged(path);
+    // 弹层退场动画未结束就拉起系统相机/相册，部分 ROM 会把弹层残留在旧画面上。
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!context.mounted) return;
+    final source =
+        picked == _kPickCamera ? ImageSource.camera : ImageSource.gallery;
+    final path = await RecordPhotoService.pickAndSave(source);
+    if (path != null) {
+      onChanged(path);
+      return;
+    }
+    final error = RecordPhotoService.lastError;
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), behavior: SnackBarBehavior.floating),
+      );
+    }
   } else if (picked == _kRemove) {
     onChanged(null);
   }

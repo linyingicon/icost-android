@@ -11,8 +11,13 @@ import 'package:path_provider/path_provider.dart';
 class RecordPhotoService {
   static const dirName = 'bill_photos';
 
-  /// 选图并保存。用户取消或任何异常都返回 null，不向上抛。
+  /// 上一次选图失败原因；null 表示取消或成功。供 UI 给出可见提示，
+  /// 避免权限缺失时静默失败、用户只看到黑屏。
+  static String? lastError;
+
+  /// 选图并保存。用户取消返回 null；失败也返回 null，但会写入 [lastError]。
   static Future<String?> pickAndSave(ImageSource source) async {
+    lastError = null;
     try {
       final picker = ImagePicker();
       final x = await picker.pickImage(
@@ -32,6 +37,9 @@ class RecordPhotoService {
       await target.writeAsBytes(bytes, flush: true);
       return target.path;
     } catch (_) {
+      lastError = source == ImageSource.camera
+          ? '无法打开相机，请检查相机权限'
+          : '无法读取相册，请检查照片权限';
       return null;
     }
   }
