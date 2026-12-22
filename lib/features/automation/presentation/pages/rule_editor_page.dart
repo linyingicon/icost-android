@@ -139,7 +139,7 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
     if (maxV.isNotEmpty) condParts.add('≤$maxV');
     final accId = '${cond['accountId'] ?? ''}'.trim();
     if (accId.isNotEmpty) {
-      final name = store.account(accId)?.name ?? accId;
+      final name = store.account(accId)?.displayName ?? accId;
       condParts.add('账户:$name');
     }
     final catId = '${cond['categoryId'] ?? ''}'.trim();
@@ -473,7 +473,7 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
                             for (final a in store.state.accounts)
                               ListTile(
                                 dense: true,
-                                title: Text(a.name,
+                                title: Text(a.displayName,
                                     style: TextStyle(fontSize: 13)),
                                 onTap: () => Navigator.pop(sctx, a.id),
                               ),
@@ -572,7 +572,7 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
                       title: '账户条件',
                       sub: accountId.isEmpty
                           ? '不限账户'
-                          : (store.account(accountId)?.name ?? accountId),
+                          : (store.account(accountId)?.displayName ?? accountId),
                       right: Icon(Icons.chevron_right,
                           size: 18, color: pal.tertiary),
                       onTap: pickAccount,

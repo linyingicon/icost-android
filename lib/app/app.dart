@@ -14,6 +14,9 @@ import 'app_controller.dart';
 import 'config/app_config.dart';
 import 'lifecycle/app_lifecycle_manager.dart';
 import 'router/app_router.dart';
+import 'package:youshu_app/features/finance_center/data/home_widget_bridge.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/quick_entry_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
 import 'package:youshu_app/core/utils/app_install.dart';
 import 'package:youshu_app/core/utils/app_update.dart';
 import 'package:youshu_app/features/reminders/data/notifications.dart';
@@ -75,6 +78,10 @@ class _IcostAppState extends State<IcostApp> with WidgetsBindingObserver {
     updatePromptTick.addListener(_onUpdatePrompt);
     controller.addListener(_onControllerChanged);
     _topSignature = _computeTopSignature();
+    // v1.5.22：初始化桌面小组件桥（注册快捷记账回调 + 读取启动 intent 里的挂起动作）
+    if (!kIsWeb) {
+      unawaited(HomeWidgetBridge.init(onAction: _onWidgetAction));
+    }
     if (!kIsWeb) {
       AppInstaller.appVersion().then((v) {
         final c = (v?['code'] as num?)?.toInt() ?? 0;
@@ -105,6 +112,8 @@ class _IcostAppState extends State<IcostApp> with WidgetsBindingObserver {
       if (!kIsWeb) controller.checkInstallmentReminderOncePerDay();
       // 股票闭市后首次打开：刷新行情并生成当日盈亏记录（静默）
       controller.syncStockDailyPnl();
+      // v1.5.22：数据就绪后刷新一次桌面小组件快照
+      unawaited(HomeWidgetBridge.update(controller.store));
     }).catchError((Object _) {});
     // UI 层看门狗：controller.load() 内部虽有超时兜底，但覆盖安装旧数据时
     // SQLite / 旧快照读取一旦在真机上挂起，界面仍会永久停在「有数 + 转圈」。
@@ -127,6 +136,46 @@ class _IcostAppState extends State<IcostApp> with WidgetsBindingObserver {
 
   /// 首屏加载看门狗：防止覆盖安装旧数据时卡在启动转圈页
   Timer? _bootWatchdog;
+
+  /// 桌面小组件 / 图标快捷方式点击：'quick_expense' / 'quick_income' / 'finance_center'
+  void _onWidgetAction(String action) {
+    if (action == 'finance_center') {
+      _pushWhenReady(0, (_) => FinanceCenterPage(controller: controller));
+      return;
+    }
+    final type = action == 'quick_income' ? 'income' : 'expense';
+    _openQuickEntry(type, 0);
+  }
+
+  void _pushWhenReady(int attempt, Widget Function(BuildContext) builder) {
+    if (!mounted || _locked || controller.store == null) return;
+    final nav = _navKey.currentState;
+    if (nav == null) {
+      if (attempt >= 10) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pushWhenReady(attempt + 1, builder);
+      });
+      return;
+    }
+    nav.push(MaterialPageRoute<void>(builder: builder));
+  }
+
+  void _openQuickEntry(String type, int attempt) {
+    if (!mounted || _locked || controller.store == null) return;
+    final nav = _navKey.currentState;
+    if (nav == null) {
+      // 冷启动时挂起动作可能早于首帧 Navigator 就绪，最多等几帧
+      if (attempt >= 10) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _openQuickEntry(type, attempt + 1);
+      });
+      return;
+    }
+    nav.push(MaterialPageRoute<void>(
+      builder: (_) =>
+          QuickEntryPage(controller: controller, initialType: type),
+    ));
+  }
 
   /// 每日检测发现新版本：弹统一风格对话框询问是否更新
   void _onUpdatePrompt() {

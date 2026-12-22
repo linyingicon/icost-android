@@ -15,6 +15,7 @@ import 'package:youshu_app/core/database/database_connection.dart';
 import 'package:youshu_app/core/storage/file_storage.dart';
 import 'package:youshu_app/data/data_health.dart';
 import 'package:youshu_app/data/datasources/store.dart';
+import 'package:youshu_app/features/finance_center/data/home_widget_bridge.dart';
 import 'package:youshu_app/features/investments/data/stock.dart';
 import 'package:youshu_app/data/datasources/cloudbase.dart';
 import 'package:youshu_app/data/datasources/remote_config.dart';
@@ -181,6 +182,9 @@ class AppController extends ChangeNotifier {
     unawaited(file.saveAsync(st).then((_) {
       _savedVersion = _saveDirtyVersion;
       _clearSaveErrorIfResolved();
+      // v1.5.22：数据落盘成功后顺手刷新桌面小组件快照（失败静默，不影响保存）
+      final store = _store;
+      if (store != null) unawaited(HomeWidgetBridge.update(store));
     }).catchError((Object e, StackTrace st) {
       _reportSaveFailure(e, st);
     }));
@@ -596,7 +600,7 @@ class AppController extends ChangeNotifier {
     final s = _store;
     if (s == null) return;
     try {
-      final n = s.runPeriodic() + s.runAutoSaving();
+      final n = s.runPeriodic() + s.runAutoSaving() + s.runDueSubscriptions();
       // 到期自动全额入账（转账 / 收支 / 退款 / 报销，仅勾选过的记录）
       final auto = s.runAutoArrivals();
       // Pulse 积分到期转入 Reward+ 积分账户
@@ -621,7 +625,9 @@ class AppController extends ChangeNotifier {
       final n = DateTime.now();
       final key =
           '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-      if (s.snapNet(key)) _saveNow(st);
+      final netChanged = s.snapNet(key);
+      final debtChanged = s.snapDebt(key);
+      if (netChanged || debtChanged) _saveNow(st);
     } catch (_) {
       // 快照失败不影响主流程
     }
@@ -787,9 +793,13 @@ class AppController extends ChangeNotifier {
   /// **并入**当前数据（只增不删，同 id 以当前为准，补齐被引用的账户/分类/标签）。
   /// 返回导入条数；null 表示备份不可用。
   Future<int?> mergeLocalBackupRange(String from, String to,
-          {Set<String>? accountIds, String? ledger}) =>
+          {Set<String>? accountIds,
+          String? ledger,
+          bool includePreferences = false}) =>
       _deps.backups.mergeLocalBackupRange(from, to,
-          accountIds: accountIds, ledger: ledger);
+          accountIds: accountIds,
+          ledger: ledger,
+          includePreferences: includePreferences);
 
   /// P2 E2：本地 .bak 全量恢复前的差异预览。
   Future<BackupDiff?> previewLocalBackupDiff() =>

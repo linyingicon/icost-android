@@ -34,6 +34,7 @@ part 'store_benefits.dart';
 part 'store_analytics.dart';
 part 'store_credit_bills.dart';
 part 'store_automation.dart';
+part 'store_finance.dart';
 
 /// 跨境往返配对：一笔香港→内地的回程，对应之前内地→香港的一笔或多笔去程。
 /// 用于回答「这次回到的人民币，比当初换港币花的人民币多还是少」。
@@ -356,7 +357,13 @@ class Store {
   /// 当前账本下的账单（对齐 currentLedgerRecords）
   ///
   /// 走索引直接取账本分组，避免每次都过滤一遍全量账单。
-  List<Record> currentLedgerRecords() => index.ledgerRecords(state.ledger);
+  List<Record> currentLedgerRecords() {
+    // 家庭共享账本：未授权成员看不到别人的私人账本（未启用家庭时恒为 true）
+    if (householdEnabled && !canAccessLedger(state.ledger)) {
+      return const <Record>[];
+    }
+    return index.ledgerRecords(state.ledger);
+  }
 
   /// 账单实际归属的账本：空值视为当前账本（旧数据 / 自动生成记录可能没写）
   String _recordLedger(Record r) => r.ledger.isEmpty ? state.ledger : r.ledger;
@@ -376,6 +383,8 @@ class Store {
   /// 全部账本，避免清空后恢复旧备份、账户的账本标记失效时到处都看不到账户。
   /// 资产页与记账选择器必须共用这一口径，否则会出现「这里能看到、那里看不到」。
   bool accountInLedger(Account a, String ledger) {
+    // 家庭共享：成员的私有账户对其他人不可见（未启用家庭时恒为 true）
+    if (householdEnabled && !canAccessAccount(a)) return false;
     if (a.ledgerOf.isEmpty) return true;
     if (a.ledgerOf == ledger) return true;
     final names = {for (final l in state.ledgers) l.name};

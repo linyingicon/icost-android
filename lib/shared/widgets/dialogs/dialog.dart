@@ -711,30 +711,138 @@ class AppDialog extends StatelessWidget {
   }
 }
 
-/// iOS 滚轮日期选择：底部弹层 + CupertinoDatePicker，替代 Material 日历弹窗。
+/// iOS 滚轮日期选择：底部弹层 + 连续日期滚轮，替代 Material 日历弹窗。
+///
+/// 使用按天连续排列的单滚轮：跨月、跨年直接滑动即可，
+/// 不需要先分别修改年、月、日三列。
 Future<DateTime?> showAppDatePicker({
   required BuildContext context,
   required DateTime initialDate,
   DateTime? firstDate,
   DateTime? lastDate,
 }) async {
-  var picked = initialDate;
+  final first = DateUtils.dateOnly(firstDate ?? DateTime(2000, 1, 1));
+  final last = DateUtils.dateOnly(lastDate ?? DateTime(2100, 12, 31));
+  var initial = DateUtils.dateOnly(initialDate);
+  if (initial.isBefore(first)) initial = first;
+  if (initial.isAfter(last)) initial = last;
+
+  var picked = initial;
   final ok = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _WheelSheet(
       title: '选择日期',
-      child: CupertinoDatePicker(
-        mode: CupertinoDatePickerMode.date,
-        initialDateTime: initialDate,
-        minimumDate: firstDate,
-        maximumDate: lastDate,
-        onDateTimeChanged: (d) => picked = d,
+      child: _ContinuousDateWheel(
+        initialDate: initial,
+        firstDate: first,
+        lastDate: last,
+        onChanged: (d) => picked = d,
       ),
     ),
   );
   return ok == true ? picked : null;
+}
+
+/// 连续日期滚轮：每一项是一天，按日期顺序排列，天然支持跨月跨年连续滚动。
+class _ContinuousDateWheel extends StatefulWidget {
+  const _ContinuousDateWheel({
+    required this.initialDate,
+    required this.firstDate,
+    required this.lastDate,
+    required this.onChanged,
+  });
+
+  final DateTime initialDate;
+  final DateTime firstDate;
+  final DateTime lastDate;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  State<_ContinuousDateWheel> createState() => _ContinuousDateWheelState();
+}
+
+class _ContinuousDateWheelState extends State<_ContinuousDateWheel> {
+  static const _weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  static const _itemExtent = 40.0;
+
+  late final int _initialIndex =
+      DateUtils.dateOnly(widget.initialDate).difference(widget.firstDate).inDays;
+  late final int _count =
+      DateUtils.dateOnly(widget.lastDate).difference(widget.firstDate).inDays + 1;
+  late final FixedExtentScrollController _controller =
+      FixedExtentScrollController(initialItem: _initialIndex);
+  late int _selectedIndex = _initialIndex;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _label(DateTime d) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final diff = DateUtils.dateOnly(d).difference(today).inDays;
+    final dayName = _weekdays[d.weekday - 1];
+    final prefix = switch (diff) {
+      0 => '今天 · ',
+      1 => '明天 · ',
+      -1 => '昨天 · ',
+      _ => '',
+    };
+    return '$prefix${d.year}年${d.month}月${d.day}日 $dayName';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // 选中行的上下分隔线，保持与原 iOS 滚轮一致的视觉。
+        IgnorePointer(
+          child: Center(
+            child: Container(
+              height: _itemExtent,
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: pal.tint.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ),
+        ListWheelScrollView.useDelegate(
+          controller: _controller,
+          itemExtent: _itemExtent,
+          physics: const FixedExtentScrollPhysics(),
+          diameterRatio: 1.35,
+          perspective: 0.004,
+          onSelectedItemChanged: (i) {
+            setState(() => _selectedIndex = i);
+            widget.onChanged(widget.firstDate.add(Duration(days: i)));
+          },
+          childDelegate: ListWheelChildBuilderDelegate(
+            childCount: _count,
+            builder: (context, i) {
+              final d = widget.firstDate.add(Duration(days: i));
+              final selected = i == _selectedIndex;
+              return Center(
+                child: Text(
+                  _label(d),
+                  style: TextStyle(
+                    fontSize: selected ? 19 : 16,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected ? pal.label : pal.secondary,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// iOS 滚轮时间选择。

@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/core/storage/storage_manager.dart';
 import 'package:youshu_app/core/security/encryption_service.dart';
+import 'package:youshu_app/core/database/database_version.dart';
 
 /// 启动 / 保存路径上的重活统一放这里，由 [compute] 在后台 isolate 执行。
 ///
@@ -62,6 +63,8 @@ Map<String, dynamic> encodeAndSealStateInBackground(Map<String, dynamic> args) {
     'sealed': sealed,
     'hash': hash,
     'fingerprint': fingerprint,
+    // v5：财务中心派生索引（只统计各集合条数，不含业务明细）
+    'financeIndex': financeIndexFromData(data),
   };
 }
 

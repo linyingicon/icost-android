@@ -192,11 +192,11 @@ class _LedgersPageState extends State<LedgersPage> {
                     icon: Icons.delete_outline,
                     iconColor: pal.red,
                     title: '删除账本',
-                    sub: '账本内账单会移到另一个账本',
+                    sub: '账单将迁移至其他账本',
                     onTap: () async {
                       Navigator.pop(ctx);
                       final ok = await askConfirm(context, '删除「${l.name}」？',
-                          '账本内 ${store.ledgerCount(l.name)} 笔账单会移到另一个账本，不会丢失。',
+                          '该账本中的 ${store.ledgerCount(l.name)} 笔账单将迁移至其他账本，账单数据不会删除。',
                           okText: '删除');
                       if (ok != true) return;
                       final done = store.deleteLedger(l.id);

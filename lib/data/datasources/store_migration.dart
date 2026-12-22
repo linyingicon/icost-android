@@ -5,6 +5,35 @@ extension StoreMigration on Store {
   /// 它们的类型就是名字本身，不属于支出、收入、转账任何一种。
   bool isSystemRecord(Record r) => _isSystemRecordRaw(r.raw);
 
+  /// 修复 v1.6.6 转账换汇损益单漏写 `id` 的问题。
+  ///
+  /// 空 id 记录不会进入 `RecordIndex.byId`，账单列表能显示但点进去详情页
+  /// 按 id 查不到，表现为「账单不存在 / 无法查看」。幂等：给所有 id 为空
+  /// 的记录补唯一 id（不只限损益单，任何历史脏数据一并修复），返回修复条数。
+  int repairMissingRecordIds() {
+    final list = state.raw['records'];
+    if (list is! List) return 0;
+    final used = <String>{};
+    var fixed = 0;
+    for (final e in list) {
+      if (e is! Map) continue;
+      final id = '${e['id'] ?? ''}';
+      if (id.isNotEmpty) {
+        used.add(id);
+        continue;
+      }
+      var nid = _uid();
+      while (used.contains(nid)) {
+        nid = _uid();
+      }
+      e['id'] = nid;
+      used.add(nid);
+      fixed++;
+    }
+    if (fixed > 0) markRecordsChanged();
+    return fixed;
+  }
+
   /// 清理历史数据里被误算到系统账单（余额调整 / 账户创建）上的 RC 积分字段。
   /// 幂等：只动确实带 rc 字段的系统账单，返回是否发生变化。
   bool _repairSystemRecordRc() {
@@ -95,6 +124,8 @@ extension StoreMigration on Store {
 
   bool normalizeRulesToCurrent() {
     markRecordsChanged();
+    // 先补缺失 id：后续按 id 建索引 / 级联 / 去重的迁移都依赖它。
+    repairMissingRecordIds();
     var changed = normalizeSystemRecordFlags();
     // 系统账单（余额调整 / 账户创建）不参与积分：清掉历史上被误算的 rc 字段，
     // 后续遍历里 _syncRcCreditRecord 会据清理后的状态删掉对应展示账单。

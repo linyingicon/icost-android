@@ -263,6 +263,7 @@ extension StoreAutomation on Store {
       {String expectedAt = '',
       String target = '',
       String accountId = '',
+      String currency = '',
       bool autoArrive = false}) {
     final rec = _rawRecord(id);
     if (rec == null || rec['type'] != 'expense') return false;
@@ -274,6 +275,7 @@ extension StoreAutomation on Store {
         RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(expectedAt) ? expectedAt : '';
     rec['claimTarget'] = target.trim();
     rec['claimAccountId'] = account(accountId) == null ? '' : accountId;
+    if (currency.isNotEmpty) rec['claimCurrency'] = currency;
     if (rec['claimArrivedAmount'] == null) rec['claimArrivedAmount'] = 0;
     if (autoArrive) {
       rec['autoArrive'] = true;
@@ -323,7 +325,14 @@ extension StoreAutomation on Store {
 
   /// 报销到账：可只登记部分金额，全部到账后标记已完成。
   /// [accountId] 可指定本次到账账户：一笔报销可能分批到不同账户。
-  bool settleClaim(String id, {num? amount, String? accountId}) {
+  /// [currency] / [amount] 为到账币种与该币种实际到账金额（允许与支出币种不同，
+  /// 例如港币支出、人民币到账）；跨币种差额自动记一笔只计损益、不动余额的
+  /// 「汇兑损益」从属账单。
+  /// [full] 表示本次为全额结清：跨币种时即使实际到账按汇率折回原币少于
+  /// 剩余应收（银行点差 / 汇率损失），也按结清处理，差额计入汇兑损益，
+  /// 不再留下剩余应收；[full] 为 false 时按部分到账比例累计。
+  bool settleClaim(String id,
+      {num? amount, String? accountId, String? currency, bool full = false}) {
     final rec = _rawRecord(id);
     if (rec == null || rec['type'] != 'expense' || rec['refunded'] == true) {
       return false;
@@ -333,9 +342,31 @@ extension StoreAutomation on Store {
         round2(num.tryParse('${rec['claimArrivedAmount'] ?? 0}') ?? 0);
     final remain = round2(total - arrived);
     if (remain <= 0) return false;
-    var take = amount == null ? remain : round2(amount);
-    if (take <= 0) return false;
-    if (take > remain) take = remain;
+    final srcCur = '${rec['currency'] ?? baseCurrency()}';
+    final arriveCur = (currency != null && currency.isNotEmpty)
+        ? currency
+        : '${rec['claimCurrency'] ?? srcCur}';
+    final inputArrival = amount == null ? null : round2(amount);
+    final cross = arriveCur != srcCur;
+    final expectedArrival =
+        cross ? round2(convert(remain, srcCur, arriveCur)) : remain;
+    var take = remain;
+    var arrivalAmount = expectedArrival;
+    if (full) {
+      // 全额结清：原币剩余全部核销，实际到账以用户填写金额为准（汇率损失走损益）
+      take = remain;
+      arrivalAmount = inputArrival ?? expectedArrival;
+    } else if (inputArrival != null) {
+      take = cross
+          ? round2(convert(inputArrival, arriveCur, srcCur))
+          : inputArrival;
+      if (take <= 0) return false;
+      if (take > remain) take = remain;
+      // 部分到账按原币比例折算到账币种，避免多入。
+      arrivalAmount =
+          cross ? round2(convert(take, srcCur, arriveCur)) : take;
+    }
+    if (take <= 0 || arrivalAmount <= 0) return false;
     final catName = category('${rec['catId'] ?? ''}')?.name ?? '';
     // 报销款优先入到本次选择 / 上次选中的卡片；没有则退回原支出账户
     final savedAcc = account(accountId ?? '') != null
@@ -344,10 +375,11 @@ extension StoreAutomation on Store {
     final targetAcc =
         account(savedAcc) != null ? savedAcc : '${rec['accountId'] ?? ''}';
     if (account(targetAcc) != null) rec['claimAccountId'] = targetAcc;
+    if (arriveCur != srcCur) rec['claimCurrency'] = arriveCur;
     addRecord({
       'type': 'income',
-      'amount': take,
-      'currency': rec['currency'] ?? baseCurrency(),
+      'amount': arrivalAmount,
+      'currency': arriveCur,
       'catId': 'claim',
       'accountId': targetAcc,
       'note':
@@ -357,15 +389,49 @@ extension StoreAutomation on Store {
       'excludeFromStats': rec['excludeFromStats'] == true,
       'extra': {'linkId': id},
     });
+    // 跨币种到账：实际到账本币价值与报销原币本币价值之差 = 已实现汇兑损益。
+    // noBalance 从属账单只进收支统计，不再改动账户余额（余额已由上面的
+    // 报销收入按实际到账币种增加），避免重复扣款。同币种差额属于抹零/手续费，
+    // 由到账附加费或手动金额处理，不在此生成汇兑账单。
+    if (arriveCur != srcCur) {
+      final base = baseCurrency();
+      final srcBase = convert(take, srcCur, base);
+      final arriveBase = convert(arrivalAmount, arriveCur, base);
+      final diff = round2(arriveBase - srcBase);
+      if (diff.abs() >= 0.01) {
+        final gain = diff > 0;
+        addRecord({
+          'type': gain ? 'income' : 'expense',
+          'amount': diff.abs(),
+          'currency': base,
+          'catId': gain ? 'other_i' : 'other',
+          'accountId': targetAcc,
+          'note': gain ? '汇兑收益 · 报销到账' : '汇兑损失 · 报销到账',
+          'date': isoAt(DateTime.now()),
+          'ledger': rec['ledger'],
+          'excludeFromStats': rec['excludeFromStats'] == true,
+          'excludeFromBudget': true,
+          'extra': {
+            'companionOf': id,
+            'linkId': id,
+            'fxPnl': true,
+            'arrivalExtra': true,
+            'noBalance': true,
+          },
+        });
+      }
+    }
     final next = round2(arrived + take);
     rec['claimArrivedAmount'] = next;
-    // 追加到账批次明细（四类待到账统一格式，支持分批进不同卡）
+    // 追加到账批次明细（四类待到账统一格式，支持分批进不同卡/币种）
     final batches = (rec['arrivalBatches'] as List? ?? <dynamic>[])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
     batches.add(<String, dynamic>{
-      'amount': round2(take),
+      'amount': arrivalAmount,
+      'currency': arriveCur,
+      'sourceAmount': take,
       'accountId': targetAcc,
       'date': isoNow(),
     });

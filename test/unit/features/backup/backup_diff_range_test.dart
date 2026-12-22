@@ -152,6 +152,70 @@ void main() {
       expect(added, 1);
       expect(c.state!.records.single.id, 'r1');
     });
+
+    test('勾选偏好恢复时合并设置，但保留本机凭据与云登录态', () async {
+      final currentJson = _state(records: []);
+      currentJson['theme'] = 'light';
+      currentJson['budget'] = {'monthly': 1000};
+      currentJson['settings'] = <String, dynamic>{
+        'baseCurrency': 'CNY',
+        'pin': '1111',
+        'cloudbase': <String, dynamic>{
+          'password': 'local-pass',
+          'username': 'local-user',
+        },
+      };
+
+      final backupJson = _state(records: []);
+      backupJson['theme'] = 'dark';
+      backupJson['budget'] = {'monthly': 2000};
+      backupJson['categoryBudget'] = <String, dynamic>{'food': 800};
+      backupJson['settings'] = <String, dynamic>{
+        'baseCurrency': 'USD',
+        'weekStart': 1,
+        'financeFeatureVisibility': <String, dynamic>{'debt': true},
+        'pin': '9999',
+        'backupPass': 'backup-pass',
+        'cloudbase': <String, dynamic>{
+          'password': 'remote-pass',
+          'username': 'remote-user',
+        },
+        'webdav': <String, dynamic>{'pass': 'webdav-pass'},
+      };
+
+      final c = AppController();
+      addTearDown(c.dispose);
+      c.replaceState(IcostState.fromJson(currentJson));
+
+      final added = await c.backupController.mergeBackupRange(
+        jsonEncode(backupJson),
+        from: '2026-12-01',
+        to: '2026-12-31',
+        includePreferences: true,
+      );
+
+      expect(added, 0);
+      final raw = c.state!.raw;
+      final settings = c.state!.settings.raw;
+      expect(raw['theme'], 'dark');
+      expect((raw['budget'] as Map)['monthly'], 2000);
+      expect((raw['categoryBudget'] as Map)['food'], 800);
+      expect(settings['baseCurrency'], 'USD');
+      expect(settings['weekStart'], 1);
+      expect(
+        (settings['financeFeatureVisibility'] as Map)['debt'],
+        isTrue,
+      );
+
+      // 凭据和本机云登录态不随选择性恢复被覆盖。
+      expect(settings['pin'], '1111');
+      expect(settings.containsKey('backupPass'), isFalse);
+      final cloudbase = settings['cloudbase'] as Map;
+      expect(cloudbase['password'], 'local-pass');
+      expect(cloudbase['username'], 'local-user');
+      final webdav = settings['webdav'];
+      expect(webdav is Map ? webdav['pass'] : null, isNot('webdav-pass'));
+    });
   });
 
   group('P2 E2 恢复前差异预览', () {

@@ -251,11 +251,17 @@ class BackupController {
   /// 选择性恢复执行：把本地备份中 [from, to]（可按账户 / 账本过滤）范围的
   /// 账单并入当前。
   Future<int?> mergeLocalBackupRange(String from, String to,
-      {Set<String>? accountIds, String? ledger}) async {
+      {Set<String>? accountIds,
+      String? ledger,
+      bool includePreferences = false}) async {
     final text = await _repo.readBackupTextAsync();
     if (text == null) return null;
-    return mergeBackupRange(text, from: from, to: to,
-        accountIds: accountIds, ledger: ledger);
+    return mergeBackupRange(text,
+        from: from,
+        to: to,
+        accountIds: accountIds,
+        ledger: ledger,
+        includePreferences: includePreferences);
   }
 
   /// P2 E2：本地 .bak 全量恢复前的差异预览（逐条级新增 / 缺失 / 变更统计）。
@@ -296,19 +302,28 @@ class BackupController {
       required String to,
       String? password,
       Set<String>? accountIds,
-      String? ledger}) async {
+      String? ledger,
+      bool includePreferences = false}) async {
     final backup = await _parseAndValidate(text, password: password);
     if (backup == null) return null;
     final store = _host.store;
     if (store == null) return null;
     final state = store.state;
 
+    var preferencesChanged = false;
+    if (includePreferences) {
+      preferencesChanged = _mergePreferenceSettings(state, backup);
+    }
+
     final picked = backup.records
         .where((r) =>
             _inRange(r.date, from, to) &&
             _matchScope(r, backup, accountIds: accountIds, ledger: ledger))
         .toList();
-    if (picked.isEmpty) return 0;
+    if (picked.isEmpty) {
+      if (preferencesChanged) _host.commit();
+      return 0;
+    }
 
     // 补齐被引用但当前缺失的账户 / 分类 / 标签（只增不改）
     final curAcc = {for (final a in state.accounts) a.id};
@@ -336,10 +351,51 @@ class BackupController {
     }
     if (added > 0) {
       store.markRecordsChanged();
+    }
+    if (added > 0 || preferencesChanged) {
       _host.commit();
     }
     lastRestoreError = null;
     return added;
+  }
+
+  /// 选择性恢复时合并用户偏好设置。
+  ///
+  /// 仅恢复主题、金额显示、预算、汇率、周起始日、功能入口显隐等配置；
+  /// 锁屏密码、备份密码、云同步与 WebDAV 登录凭据始终保留本机值，避免
+  /// 选择性导入改变登录态或把旧设备凭据写入当前设备。
+  bool _mergePreferenceSettings(IcostState current, IcostState backup) {
+    var changed = false;
+
+    const topLevelKeys = <String>[
+      'theme',
+      'hideAmounts',
+      'budget',
+      'categoryBudget',
+    ];
+    for (final key in topLevelKeys) {
+      if (backup.raw.containsKey(key)) {
+        current.raw[key] = backup.raw[key];
+        changed = true;
+      }
+    }
+
+    const protectedSettingKeys = <String>{
+      'pin',
+      'password',
+      'faceId',
+      'backupPass',
+      'cloudbase',
+      'webdav',
+    };
+    final incoming = backup.settings.raw;
+    final target = current.settings.raw;
+    for (final entry in incoming.entries) {
+      if (protectedSettingKeys.contains(entry.key)) continue;
+      target[entry.key] = entry.value;
+      changed = true;
+    }
+    return changed;
   }
 
   /// 导入外部 JSON 备份文本（先做完整性校验，再替换状态并保留本机安全设置）。

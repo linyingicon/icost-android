@@ -140,11 +140,11 @@ class _InstallmentDetailPageState extends State<InstallmentDetailPage> {
           _infoRow('记账模式', modeLabel),
           if ('${p['liabilityAccountId'] ?? ''}'.isNotEmpty)
             _infoRow('负债账户',
-                store.account('${p['liabilityAccountId']}')?.name ?? '已删除账户'),
+                store.account('${p['liabilityAccountId']}')?.displayName ?? '已删除账户'),
           if ('${p['kind'] ?? 'bill'}' == 'bill' &&
               '${p['repayAccountId'] ?? ''}'.isNotEmpty)
             _infoRow('还款账户',
-                store.account('${p['repayAccountId']}')?.name ?? '已删除账户'),
+                store.account('${p['repayAccountId']}')?.displayName ?? '已删除账户'),
           if ('${p['note'] ?? ''}'.isNotEmpty) _infoRow('备注', '${p['note']}'),
         ]),
         _sectionHead('还款期次', '$paid/$periods'),

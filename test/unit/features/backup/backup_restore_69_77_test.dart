@@ -100,7 +100,7 @@ void main() {
       expect(c, contains('恢复前保留当前数据副本失败'));
       final page = readDartWithParts(
           'lib/features/backup_sync/presentation/pages/backup_page.dart');
-      expect(page, contains('覆盖当前数据且不可撤销'));
+      expect(page, contains('恢复前会自动创建回退快照'));
       expect(page, contains('取消'));
     });
   });

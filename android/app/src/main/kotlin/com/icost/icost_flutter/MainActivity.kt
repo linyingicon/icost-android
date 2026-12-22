@@ -31,8 +31,13 @@ class MainActivity : FlutterFragmentActivity() {
     private val shareChannel = "com.youshu.app/share"
     private val secureKeyChannel = "com.youshu.app/secure_key"
     private val filePickChannel = "com.youshu.app/file_pick"
+    // v1.5.22 桌面小组件通道：updateWidget / consumeInitialAction / 回调 widgetAction
+    private val widgetChannelName = "com.youshu.app/widget"
     private val secureKeyAlias = "icost_data_key_wrap_v1"
     private var pendingFilePick: MethodChannel.Result? = null
+    private var widgetChannel: MethodChannel? = null
+    private var widgetBridgeReady: Boolean = false
+    private var pendingWidgetAction: String? = null
     private val filePickerLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val pending = pendingFilePick
@@ -66,6 +71,9 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result -> handleSecureKey(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filePickChannel)
             .setMethodCallHandler { call, result -> handleFilePick(call, result) }
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName).also {
+            it.setMethodCallHandler { call, result -> handleWidget(call, result) }
+        }
         // 微信授权通道（暂时停用）：
         // MethodChannel(flutterEngine.dartExecutor.binaryMessenger, wechatChannel)
         //     .setMethodCallHandler { call, result -> handleWechat(call, result) }
@@ -166,6 +174,62 @@ class MainActivity : FlutterFragmentActivity() {
                 .build()
         )
         return gen.generateKey()
+    }
+
+    /**
+     * v1.5.22 桌面小组件 / 快捷方式回调：
+     * App 已在运行时点击小组件按钮或长按图标快捷方式，系统走 onNewIntent，
+     * 这里把动作（quick_expense / quick_income / finance_center）转交给 Dart。
+     * Dart 尚未初始化完成时先暂存，由 consumeInitialAction 取走。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = intent.getStringExtra(YoushuWidgetProvider.EXTRA_ACTION) ?: return
+        intent.removeExtra(YoushuWidgetProvider.EXTRA_ACTION)
+        dispatchWidgetAction(action)
+    }
+
+    private fun dispatchWidgetAction(action: String) {
+        val ch = widgetChannel
+        if (ch != null && widgetBridgeReady) {
+            ch.invokeMethod("widgetAction", action, object : MethodChannel.Result {
+                override fun success(result: Any?) {}
+                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
+                override fun notImplemented() {}
+            })
+        } else {
+            pendingWidgetAction = action
+        }
+    }
+
+    /** Dart 侧 HomeWidgetBridge 通道：写入小组件快照并刷新、消费启动时的挂起动作。 */
+    private fun handleWidget(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            when (call.method) {
+                "updateWidget" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args != null) {
+                        YoushuWidgetProvider.save(applicationContext, args)
+                        YoushuWidgetProvider.updateAll(applicationContext)
+                    }
+                    result.success(true)
+                }
+                "consumeInitialAction" -> {
+                    widgetBridgeReady = true
+                    val fromIntent = intent?.getStringExtra(YoushuWidgetProvider.EXTRA_ACTION)
+                    if (fromIntent != null) {
+                        intent.removeExtra(YoushuWidgetProvider.EXTRA_ACTION)
+                    }
+                    val action = pendingWidgetAction ?: fromIntent
+                    pendingWidgetAction = null
+                    result.success(action)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (e: Exception) {
+            result.error("WIDGET_ERROR", e.message ?: e.javaClass.simpleName, null)
+        }
     }
 
     /**

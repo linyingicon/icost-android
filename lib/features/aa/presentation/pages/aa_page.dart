@@ -346,7 +346,7 @@ class _AaSetupSheetState extends State<_AaSetupSheet> {
                         '应收账户',
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           Text(
-                              widget.store.account(_receivableId)?.name ??
+                              widget.store.account(_receivableId)?.displayName ??
                                   (_receivableAccounts().isEmpty
                                       ? '新建 AA 待收'
                                       : '请选择'),

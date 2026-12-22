@@ -172,6 +172,50 @@ class Account {
 
   String get id => _str(raw['id']);
   String get name => _str(raw['name']);
+
+  /// 已去除空格等分隔符的完整卡号；仅用于存储、表单回填和后四位计算。
+  String get cardNo => _str(raw['cardNo']).replaceAll(RegExp(r'\s+'), '');
+
+  /// 银行卡号后四位。非银行卡或卡号不足四位时返回 null。
+  String? get cardLast4 {
+    if (type != 'fund' && type != 'credit') return null;
+    final digits = cardNo.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) return null;
+    return digits.substring(digits.length - 4);
+  }
+
+  /// 列表、选择器等表面位置使用的账户名：银行卡追加尾号，便于区分同行多卡。
+  /// 若用户已在名称中写过该尾号，则不重复追加。
+  String get displayName {
+    final last4 = cardLast4;
+    if (last4 == null || name.contains(last4)) return name;
+    return '$name（$last4）';
+  }
+
+  /// 尾号后缀「（1234）」：无尾号或名称已含尾号时为空串。
+  /// 供需要单独排版尾号的界面使用（长名称被压缩时尾号不被省略）。
+  String get cardSuffix {
+    final last4 = cardLast4;
+    if (last4 == null || name.contains(last4)) return '';
+    return '（$last4）';
+  }
+
+  /// 展示名主体（不含尾号后缀），配合 [cardSuffix] 使用。
+  String get displayNameBase => name;
+
+  /// 记账页横向账户 chip 使用的短名称：限制主体长度，但保留尾号。
+  String get chipDisplayName {
+    final last4 = cardLast4;
+    if (last4 == null) {
+      return name.length > 5 ? '${name.substring(0, 5)}…' : name;
+    }
+    if (name.contains(last4)) {
+      return name.length > 10 ? '${name.substring(0, 10)}…' : name;
+    }
+    final base = name.length > 6 ? '${name.substring(0, 6)}…' : name;
+    return '$base $last4';
+  }
+
   String get type => _str(raw['type'], 'fund');
   String get icon => _str(raw['icon']);
   bool get archived => raw['archived'] == true;
@@ -217,6 +261,12 @@ class Account {
   num get billDay => _num(raw['billDay']);
   num get dueDay => _num(raw['dueDay']);
   String? get dueDate => raw['dueDate'] == null ? null : _str(raw['dueDate']);
+
+  /// 信用卡 CVV 安全码（仅信用卡使用；旧数据无此字段时为空串）。
+  String get cvv => _str(raw['cvv']);
+
+  /// 信用卡卡片有效期，格式 MM/YY（仅信用卡使用；旧数据无此字段时为空串）。
+  String get cardExpiry => _str(raw['cardExpiry']);
 
   List<CurrencySub> get subs {
     final v = raw['subs'];
@@ -757,3 +807,28 @@ class IcostState {
 List<Map<String, dynamic>> _maplist(dynamic v) => v is List
     ? [for (final e in v) e is Map<String, dynamic> ? e : _map(e)]
     : <Map<String, dynamic>>[];
+
+/// 规范化信用卡有效期：接受 MM/YY、MMYY、MM/YYYY、M/YY 等写法，返回 'MM/YY'；
+/// 无法识别（位数不对 / 月份不在 01–12）返回 null。空串由调用方自行放行。
+String? normalizeCardExpiry(String input) {
+  final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
+  String mm;
+  String yy;
+  if (digits.length == 3) {
+    // 如 8/28 → 08/28
+    mm = digits.substring(0, 1).padLeft(2, '0');
+    yy = digits.substring(1);
+  } else if (digits.length == 4) {
+    mm = digits.substring(0, 2);
+    yy = digits.substring(2);
+  } else if (digits.length == 6) {
+    // 如 08/2028 → 08/28
+    mm = digits.substring(0, 2);
+    yy = digits.substring(4);
+  } else {
+    return null;
+  }
+  final m = int.tryParse(mm);
+  if (m == null || m < 1 || m > 12) return null;
+  return '$mm/$yy';
+}

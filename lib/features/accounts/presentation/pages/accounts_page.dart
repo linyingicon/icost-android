@@ -13,6 +13,7 @@ import 'package:youshu_app/features/accounts/presentation/pages/bank_picker_page
 import 'package:youshu_app/features/benefits/presentation/pages/benefit_pages.dart';
 import 'package:youshu_app/features/accounts/presentation/pages/brand_picker_page.dart';
 import 'package:youshu_app/features/accounts/presentation/pages/account_order_page.dart';
+import 'package:youshu_app/shared/widgets/account_name_text.dart';
 import 'package:youshu_app/shared/widgets/common.dart';
 import 'package:youshu_app/features/records/presentation/pages/editor_page.dart';
 import 'package:youshu_app/shared/formatters/formatters.dart';

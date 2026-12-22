@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 
 import '../app_controller.dart';
+import 'package:youshu_app/features/finance_center/data/home_widget_bridge.dart';
 import '../config/app_config.dart';
 
 class AppLifecycleManager {
@@ -46,6 +47,8 @@ class AppLifecycleManager {
         state == AppLifecycleState.detached) {
       // 切后台时把延后落盘的数据立即写盘，避免交互优化后丢数据
       unawaited(controller.flush());
+      // v1.5.22：切后台前再刷一次桌面小组件，保证桌面数据与账本一致
+      unawaited(HomeWidgetBridge.update(controller.store));
       // 开启自动同步时立刻补一次上传，防止进程被系统回收后才想起没同步
       unawaited(controller.autoSyncNow(force: true));
       unawaited(controller.webdavAutoSyncNow(force: true));

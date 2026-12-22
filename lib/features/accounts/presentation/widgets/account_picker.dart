@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:youshu_app/core/utils/money.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/data/datasources/store.dart';
+import 'package:youshu_app/shared/widgets/account_name_text.dart';
 import 'package:youshu_app/shared/widgets/common.dart';
 import 'package:youshu_app/shared/formatters/formatters.dart';
 import 'package:youshu_app/shared/theme/app_colors.dart';
@@ -59,7 +60,7 @@ Future<String?> showAccountPicker(
       leading: accountTypeIcon(a.type, a.icon, size: 42),
       // 搜索匹配用的小写串一次算好，避免过滤时反复 toLowerCase
       haystack:
-          '${a.name.toLowerCase()} ${accountTypeLabel(a.type).toLowerCase()} '
+          '${a.displayName.toLowerCase()} ${a.cardNo.toLowerCase()} ${accountTypeLabel(a.type).toLowerCase()} '
           '${sub.toLowerCase()}',
     );
   }).toList();
@@ -99,7 +100,10 @@ Future<String?> showAccountPicker(
                         }
                       }
                       widgets.add(_AccountPickTile(
-                        title: r.account.name,
+                        title: AccountNameText(
+                          account: r.account,
+                          style: _pickerNameStyle,
+                        ),
                         subtitle: r.subtitle,
                         leading: r.leading,
                         trailing: r.trailing,
@@ -137,7 +141,10 @@ Future<String?> showAccountPicker(
                             children: [
                               if (allowNone && q.isEmpty)
                                 _AccountPickTile(
-                                  title: noneLabel,
+                                  title: Text(noneLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _pickerNameStyle),
                                   subtitle: noneSub,
                                   leading: Container(
                                     width: 42,
@@ -240,8 +247,16 @@ class _AccountRow {
   });
 }
 
+/// 选择器账户名的统一样式（与「不选择账户」行共用）。
+final TextStyle _pickerNameStyle = TextStyle(
+    fontSize: 14.5,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    color: pal.label);
+
 class _AccountPickTile extends StatelessWidget {
-  final String title;
+  /// 名称区：银行卡用 [AccountNameText]，尾号单独排版保证不被省略。
+  final Widget title;
   final String? subtitle;
   final Widget leading;
   final String? trailing;
@@ -295,16 +310,7 @@ class _AccountPickTile extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Flexible(
-                                child: Text(title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.25,
-                                        color: pal.label)),
-                              ),
+                              Flexible(child: title),
                               if (hidden) ...[
                                 const SizedBox(width: 6),
                                 Container(
@@ -320,31 +326,45 @@ class _AccountPickTile extends StatelessWidget {
                               ],
                             ],
                           ),
-                          if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          // 类型/还款提示与金额同处第二行：名称独占一行宽度，
+                          // 长银行名 + 尾号不再被右侧金额挤成省略号。
+                          if ((subtitle != null && subtitle!.isNotEmpty) ||
+                              (trailing != null && trailing!.isNotEmpty)) ...[
                             const SizedBox(height: 3),
-                            Text(subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 11.5, color: pal.secondary)),
+                            Row(
+                              children: [
+                                if (subtitle != null && subtitle!.isNotEmpty)
+                                  Expanded(
+                                    child: Text(subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: pal.secondary)),
+                                  )
+                                else
+                                  const Spacer(),
+                                if (trailing != null && trailing!.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 150),
+                                    child: Text(trailing!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: pal.secondary)),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ],
                       ),
                     ),
-                    if (trailing != null && trailing!.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 110),
-                        child: Text(trailing!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: pal.secondary)),
-                      ),
-                    ],
                     const SizedBox(width: 10),
                     if (selected)
                       checkMark(size: 20)

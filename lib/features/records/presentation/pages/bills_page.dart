@@ -1437,7 +1437,7 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
                             ('全部', ''),
                             ...store.state.accounts
                                 .where((a) => !a.hidden)
-                                .map((a) => (a.name, a.id)),
+                                .map((a) => (a.displayName, a.id)),
                           ]
                               .map((o) => (
                                     label: o.$1,
@@ -1950,7 +1950,7 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
                   SizedBox(height: 3),
                   Text(
                     isTransfer
-                        ? '${time.isEmpty ? '' : '$time · '}${acc?.name ?? ''} → ${store.account(r.toAccountId)?.name ?? ''}'
+                        ? '${time.isEmpty ? '' : '$time · '}${acc?.displayName ?? ''} → ${store.account(r.toAccountId)?.displayName ?? ''}'
                             '${r.raw['xborder'] == true && store.crossBorderRateOf(r) > 0 ? ' · 汇率 ${store.crossBorderRateOf(r).toStringAsFixed(4)}' : ''}'
                             '${r.pendingTransfer ? ' · 待到账${r.transferArrivedAmount > 0 ? ' 已到 ${symbolOf(r.toCurrency ?? r.currency)}${fmtMoney(r.transferArrivedAmount)}' : ''}${r.transferExpectedAt.isEmpty ? '' : ' ${r.transferExpectedAt}'}' : ''}'
                         : subParts.join(' · '),
@@ -2375,7 +2375,7 @@ class _BatchEditSheetState extends State<_BatchEditSheet> {
                   _field('账户', _accLabel(st), () async {
                     final v = await _pick('选择账户', [
                       for (final a in st.accounts)
-                        if (!a.hidden) (a.id, a.name)
+                        if (!a.hidden) (a.id, a.displayName)
                     ]);
                     if (v != null)
                       setState(() => _accId = v == '__none' ? null : v);
@@ -2446,7 +2446,7 @@ class _BatchEditSheetState extends State<_BatchEditSheet> {
     final id = _accId;
     if (id == null) return '不修改';
     for (final a in st.accounts) {
-      if (a.id == id) return a.name;
+      if (a.id == id) return a.displayName;
     }
     return '不修改';
   }

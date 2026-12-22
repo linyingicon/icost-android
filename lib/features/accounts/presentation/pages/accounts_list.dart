@@ -92,7 +92,14 @@ class _AccountsPageState extends State<AccountsPage> {
                         for (final a in accounts)
                           pickRow(
                             icon: Icons.account_balance_wallet_outlined,
-                            title: a.name,
+                            title: a.displayName,
+                            titleWidget: AccountNameText(
+                              account: a,
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w400,
+                                  color: pal.label),
+                            ),
                             selected: current == a.id,
                             onTap: () {
                               _setPref(

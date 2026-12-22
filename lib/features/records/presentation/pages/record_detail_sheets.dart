@@ -270,11 +270,11 @@ class _AccountSheetState extends State<_AccountSheet> {
                 children: [
                   Expanded(
                       child: _segChip(
-                          0, '出账：${store.account(_accId)?.name ?? '无'}')),
+                          0, '出账：${store.account(_accId)?.displayName ?? '无'}')),
                   const SizedBox(width: 8),
                   Expanded(
                       child: _segChip(
-                          1, '入账：${store.account(_toId)?.name ?? '无'}')),
+                          1, '入账：${store.account(_toId)?.displayName ?? '无'}')),
                 ],
               ),
             ),
@@ -307,7 +307,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                 for (final a in list)
                   pickRow(
                     iconChild: accountTypeIcon(a.type, a.icon, size: 36),
-                    title: a.name,
+                    title: a.displayName,
                     sub:
                         '${accountTypeLabel(a.type)} · ${a.subs.isEmpty ? '' : a.subs.first.code} ${fmtMoney(store.accTotalIn(a))}',
                     selected: _currentId() == a.id,

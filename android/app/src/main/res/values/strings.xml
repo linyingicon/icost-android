@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auto_access_desc">有数自动记账：仅在支付成功页出现时读取交易文字用于记账，不上传、不模拟点击，可随时关闭。</string>
+    <string name="widget_description">有数桌面小组件：今日支出、本月支出与账户余额，支持一键快捷记支出 / 记收入；默认开启隐私遮罩。</string>
+    <string name="shortcut_expense_short">记支出</string>
+    <string name="shortcut_expense_long">记一笔支出</string>
+    <string name="shortcut_income_short">记收入</string>
+    <string name="shortcut_income_long">记一笔收入</string>
+    <string name="shortcut_finance_short">财务中心</string>
+    <string name="shortcut_finance_long">打开财务中心</string>
 </resources>

@@ -24,6 +24,9 @@ import 'package:youshu_app/features/accounts/presentation/pages/account_page.dar
 import 'package:youshu_app/features/reminders/presentation/pages/reminder_page.dart';
 import 'package:youshu_app/features/assets/presentation/pages/saving_setting_page.dart';
 import 'package:youshu_app/features/settings/presentation/pages/system_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/finance_feature_registry.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
+import 'package:youshu_app/features/settings/presentation/pages/feature_display_page.dart';
 import 'package:youshu_app/shared/widgets/visible_tab.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
 
@@ -198,6 +201,11 @@ class _ProfilePageState extends State<ProfilePage>
                     state.settings.savingEnabled ? '已开启' : '已关闭',
                     () => _push(
                         SavingSettingPage(controller: widget.controller))),
+                _row(
+                    '财务工具',
+                    _featureDisplayLabel(store),
+                    () => _push(
+                        FinanceCenterPage(controller: widget.controller))),
               ]),
               // ③ 数据与安全：备份/恢复/云同步合并为统一入口
               groupTitle('数据与安全'),
@@ -210,15 +218,24 @@ class _ProfilePageState extends State<ProfilePage>
                     () => _push(SystemPage(controller: widget.controller))),
               ]),
               // ④ 系统与关于：原「通用」+「关于」合并
-              groupTitle('系统与关于'),
+              groupTitle('个性化'),
               card([
                 _row('外观', _themeLabel(state.theme),
                     () => _push(AppearancePage(controller: widget.controller))),
+                _row(
+                    '功能显示',
+                    _featureDisplayLabel(store),
+                    () => _push(
+                        FeatureDisplayPage(controller: widget.controller))),
+              ]),
+              groupTitle('提醒与关于'),
+              card([
                 _row('记账提醒', _reminderLabel(state.settings.reminder),
                     () => _push(ReminderPage(controller: widget.controller))),
                 _row('关于有数', '版本 · 检查更新 · 清空数据',
                     () => _push(AboutPage(controller: widget.controller))),
               ]),
+
             ],
             Padding(
               padding: EdgeInsets.only(top: 24, bottom: 10),
@@ -470,6 +487,12 @@ class _ProfilePageState extends State<ProfilePage>
     return off > 0 ? '已隐藏 $off 项' : '全部显示';
   }
 
+  String _featureDisplayLabel(Store store) {
+    final enabled =
+        kFinanceFeatures.where((f) => store.financeFeatureEnabled(f.id)).length;
+    return '$enabled / ${kFinanceFeatures.length} 项已显示';
+  }
+
   static const _rowIcons = <String, IconData>{
     '账本管理': Icons.menu_book_outlined,
     '分类管理': Icons.grid_view_outlined,
@@ -485,8 +508,14 @@ class _ProfilePageState extends State<ProfilePage>
     '备份与同步': Icons.backup_outlined,
     '密码保护': Icons.lock_outlined,
     '数据与系统': Icons.settings_outlined,
+    '财务工作台': Icons.dashboard_customize_outlined,
+    '财务中心': Icons.dashboard_customize_outlined,
+    '凭证管理': Icons.receipt_long_outlined,
+    '家庭共享账本': Icons.family_restroom,
+    '桌面小组件': Icons.widgets_outlined,
     '记账提醒': Icons.notifications_none,
     '外观': Icons.palette_outlined,
+    '功能显示': Icons.dashboard_customize_outlined,
     '关于有数': Icons.info_outline,
   };
 

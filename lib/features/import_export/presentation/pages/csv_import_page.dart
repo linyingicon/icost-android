@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:youshu_app/app/app_controller.dart';
+import 'package:youshu_app/features/finance_center/domain/bank_import_service.dart';
 import 'package:youshu_app/features/import_export/domain/usecases/csv_import.dart';
 import 'package:youshu_app/data/datasources/store.dart';
 import 'package:youshu_app/shared/widgets/common.dart';
@@ -39,6 +40,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
   CsvParseResult? _result;
   String _format = '通用 CSV';
   bool _importing = false;
+  final Map<CsvBill, String> _billCats = {};
 
   @override
   void initState() {
@@ -110,7 +112,101 @@ class _CsvImportPageState extends State<CsvImportPage> {
       _toast('没有解析出有效账单，请检查字段映射');
       return;
     }
+    _billCats.clear();
+    for (final b in _result!.bills) {
+      _billCats[b] = BankImportService.resolveCategory(store, b);
+    }
     setState(() => _step = 2);
+  }
+
+  String _catName(Store store, CsvBill b) =>
+      store.category(_billCats[b] ?? '')?.name ?? '未分类';
+
+  Future<void> _pickBillCategory(Store store, CsvBill b) async {
+    final list = store.state.categories
+        .where((c) => c.type == (b.type == 'income' ? 'income' : 'expense'))
+        .toList();
+    if (list.isEmpty) return;
+    final picked = await showAppPickerSheet(
+      context,
+      title: '选择分类 · ${b.note.isEmpty ? b.date : b.note}',
+      options: [for (final c in list) (c.id, c.name)],
+      selected: _billCats[b],
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _billCats[b] = picked);
+  }
+
+  /// 批量分类：选择一个分类应用到全部已勾选账单（按收支类型匹配）；
+  /// 也可一键重新执行智能分类。
+  Future<void> _batchCategorySheet(Store store) async {
+    final selected = (_result?.bills ?? const <CsvBill>[])
+        .where((b) => b.selected && !b.duplicate)
+        .toList();
+    if (selected.isEmpty) {
+      _toast('没有勾选可导入的账单');
+      return;
+    }
+    final cats = <String, String>{}; // id -> label
+    for (final b in selected) {
+      final type = b.type == 'income' ? 'income' : 'expense';
+      final n = selected.where((e) => (e.type == 'income' ? 'income' : 'expense') == type).length;
+      for (final c in store.state.categories.where((c) => c.type == type)) {
+        cats[c.id] = '${c.name}（用于 $n 笔${type == 'income' ? '收入' : '支出'}）';
+      }
+    }
+    await showAppSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            pickerHeader(title: '批量分类（${selected.length} 笔已勾选）'),
+            pickerGroup([
+              pickRow(
+                title: '重新执行智能分类',
+                sub: '按备注关键词重新猜测全部账单分类',
+                icon: Icons.auto_awesome_outlined,
+                iconColor: pal.tint,
+                selected: false,
+                onTap: () {
+                  setState(() {
+                    for (final b in (_result?.bills ?? const <CsvBill>[])) {
+                      _billCats[b] = BankImportService.resolveCategory(store, b);
+                    }
+                  });
+                  Navigator.pop(ctx);
+                  _toast('已重新智能分类');
+                },
+              ),
+              for (final e in cats.entries)
+                pickRow(
+                  title: e.value,
+                  selected: _billCats.values.isNotEmpty &&
+                      (_result?.bills ?? const <CsvBill>[])
+                          .where((b) => b.selected && !b.duplicate)
+                          .every((b) => _billCats[b] == e.key),
+                  onTap: () {
+                    final cat = store.category(e.key);
+                    final type = cat?.type ?? 'expense';
+                    var n = 0;
+                    setState(() {
+                      for (final b in (_result?.bills ?? const <CsvBill>[])) {
+                        if (!b.selected || b.duplicate) continue;
+                        if ((b.type == 'income' ? 'income' : 'expense') != type) continue;
+                        _billCats[b] = e.key;
+                        n++;
+                      }
+                    });
+                    Navigator.pop(ctx);
+                    _toast('已将 $n 笔账单分类设为「${cat?.name ?? e.key}」');
+                  },
+                ),
+            ]),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _import() async {
@@ -125,64 +221,42 @@ class _CsvImportPageState extends State<CsvImportPage> {
     }
     setState(() => _importing = true);
 
-    int ok = 0;
-    final importedIds = <String>[];
-    for (final b in selected) {
-      // 分类：优先用户映射，其次关键词
-      var catId = CsvBills.guessCategory(b.note);
-      if (store.category(catId) == null) {
-        catId = b.type == 'income' ? 'salary' : 'other';
-      }
-      // 账户：按支付方式 / 账户文本匹配，否则用默认账户
-      String? accId;
-      for (final a in store.state.accounts) {
-        if (b.accountHint.isNotEmpty &&
-            (a.name == b.accountHint ||
-                a.name.contains(b.accountHint) ||
-                b.accountHint.contains(a.name))) {
-          accId = a.id;
-          break;
-        }
-      }
-      accId ??= b.type == 'income'
-          ? (store.state.settings.raw['priorityIncomeAccount'] ?? '').toString()
-          : (store.state.settings.raw['priorityExpenseAccount'] ?? '')
-              .toString();
-      if (store.account(accId) == null) {
-        accId = store.state.accounts.isNotEmpty
-            ? store.state.accounts.first.id
-            : null;
-      }
-      // 与手动记账保持一致：没有账户时也允许导入为「未关联账户」账单，
-      // 不应静默跳过账单，导致用户看到导入成功却丢失所选记录。
-      final rec = store.addRecord({
-        'type': b.type,
-        'amount': b.amount,
-        'currency': b.currency,
-        'catId': catId,
-        'accountId': accId,
-        'note': b.note,
-        'date': b.date,
-        'tagIds': <String>[],
-      });
-      ok++;
-      // 记录本次导入的 id：撤销时精确删除这些账单，不整包回滚
-      importedIds.add(rec.id);
-    }
-    c.commit();
+    // 原子导入：服务内预校验 → 写入 → 任一失败回滚已写入记录，不污染账本；
+    // 解析阶段的无效行与重复项在结果页逐项列明，不应静默跳过账单。
+    final outcome = BankImportService.importBills(
+      store,
+      bills: selected,
+      format: _format,
+      source: widget.initialRows != null ? 'excel' : 'csv',
+      categoryOverrides: <String, String>{
+        for (final b in selected) CsvBills.fingerprint(b): _billCats[b] ?? '',
+      },
+    );
+    if (outcome.ok) c.commit();
     if (!mounted) return;
-    setState(() => _importing = false);
-    await _showResult(ok, importedIds, result);
+    setState(() {
+      _importing = false;
+      if (outcome.ok) {
+        _result = null;
+        _step = 0;
+      }
+    });
+    if (!outcome.ok) {
+      _toast(outcome.message);
+      return;
+    }
+    await _showResult(outcome, result);
   }
 
-  /// 导入结果：统计 + 跳过行错误报告 + 撤销入口。
+  /// 导入结果：统计 + 跳过行错误报告 + 撤销入口（按导入批次原子撤销）。
   Future<void> _showResult(
-    int ok,
-    List<String> importedIds,
+    BankImportOutcome outcome,
     CsvParseResult result,
   ) async {
+    final ok = outcome.importedCount;
     final dup = result.bills.where((b) => b.duplicate).length;
     final skipped = result.skipped;
+    final batchId = '${outcome.batch?['id'] ?? ''}';
     if (!mounted) return;
     final action = await showAppSheet<String>(
       context: context,
@@ -199,7 +273,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
                       fontWeight: FontWeight.w600,
                       color: pal.label)),
               const SizedBox(height: 10),
-              Text('成功导入 $ok 笔账单',
+              Text('成功导入 $ok 笔账单（已记录导入批次，可整批撤销）',
                   style: TextStyle(fontSize: 14, color: pal.posGreen)),
               if (dup > 0)
                 Text('检测到 $dup 笔重复账单（已默认不勾选）',
@@ -221,8 +295,9 @@ class _CsvImportPageState extends State<CsvImportPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed:
-                          ok > 0 ? () => Navigator.pop(ctx, 'undo') : null,
+                      onPressed: ok > 0 && batchId.isNotEmpty
+                          ? () => Navigator.pop(ctx, 'undo')
+                          : null,
                       style: OutlinedButton.styleFrom(foregroundColor: pal.red),
                       child: const Text('撤销导入'),
                     ),
@@ -246,12 +321,10 @@ class _CsvImportPageState extends State<CsvImportPage> {
     );
     if (!mounted) return;
     if (action == 'undo') {
-      var removed = 0;
       final store = c.store;
-      if (store != null) {
-        for (final id in importedIds) {
-          if (store.deleteRecord(id)) removed++;
-        }
+      var removed = 0;
+      if (store != null && batchId.isNotEmpty) {
+        removed = BankImportService.undoBatch(store, batchId);
         c.commit();
       }
       if (mounted) _toast('已撤销导入，移除 $removed 笔账单');
@@ -275,11 +348,50 @@ class _CsvImportPageState extends State<CsvImportPage> {
           onPressed: _showHelp,
         ),
       ],
+      footer: (_step == 2 && _result != null) ? _previewFooter() : null,
       children: [
         _stepper(),
         if (_step == 0) _inputStep(),
         if (_step == 1) _mappingStep(),
         if (_step == 2 && _result != null) _previewStep(),
+      ],
+    );
+  }
+
+  /// 预览步骤的底部固定操作栏：账单列表较长时按钮始终可见，便于直接确认导入。
+  Widget _previewFooter() {
+    final bills = _result!.bills;
+    final selCount = bills.where((b) => b.selected && !b.duplicate).length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => setState(() => _step = 1),
+                child: Text(tr('上一步')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: _importing ? null : _import,
+                icon: _importing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check, size: 16),
+                label: Text(_importing ? '导入中…' : '导入 $selCount 笔'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        fieldHint('默认按备注关键词智能分类；导入为原子操作，任一记录写入失败会回滚全部并保留原账本；重复项按「日期+金额+备注」判定。'),
       ],
     );
   }
@@ -373,6 +485,75 @@ class _CsvImportPageState extends State<CsvImportPage> {
         fieldHint(
           '支持微信、支付宝、银行流水及通用 CSV，也可在「数据与系统 → 导入导出」选择 Excel（.xlsx）；解析在本机完成，不上传。',
         ),
+        _batchesSection(),
+      ],
+    );
+  }
+
+  /// 最近导入批次：可整批撤销（原子删除该批次写入的全部账单）。
+  Widget _batchesSection() {
+    final store = c.store;
+    if (store == null) return const SizedBox.shrink();
+    final batches = store.importBatches;
+    if (batches.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 14),
+        groupTitle('最近导入批次（${batches.length}）'),
+        card([
+          for (final b in batches.take(8))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${b['format'] ?? 'CSV'} · ${b['count'] ?? 0} 笔',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: pal.label),
+                        ),
+                        Text(
+                          '${'${b['at'] ?? ''}'.replaceFirst('T', ' ').split('.').first}'
+                          '${b['undone'] == true ? ' · 已撤销' : ''}',
+                          style: TextStyle(fontSize: 11, color: pal.tertiary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (b['undone'] == true)
+                    Text(tr('已撤销'),
+                        style: TextStyle(fontSize: 12, color: pal.tertiary))
+                  else
+                    TextButton(
+                      onPressed: () async {
+                        final n = (b['count'] is num)
+                            ? (b['count'] as num).toInt()
+                            : 0;
+                        final ok = await appConfirm(
+                            context,
+                            '撤销该批次',
+                            '将删除该批次导入的 $n 笔账单，并把批次标记为已撤销。确定撤销吗？');
+                        if (ok != true) return;
+                        final removed =
+                            BankImportService.undoBatch(store, '${b['id']}');
+                        c.commit();
+                        if (!mounted) return;
+                        setState(() {});
+                        _toast('已撤销，移除 $removed 笔账单');
+                      },
+                      child: Text(tr('撤销'),
+                          style: TextStyle(fontSize: 12, color: pal.red)),
+                    ),
+                ],
+              ),
+            ),
+        ]),
       ],
     );
   }
@@ -472,36 +653,60 @@ class _CsvImportPageState extends State<CsvImportPage> {
             style: TextStyle(fontSize: 12, color: pal.secondary),
           ),
         ),
-        const SizedBox(height: 6),
+        if (_result != null)
+          Builder(builder: (context) {
+            final store = c.store;
+            if (store == null) return const SizedBox.shrink();
+            final counts = <String, int>{};
+            for (final b in bills) {
+              if (!b.selected || b.duplicate) continue;
+              final name = _catName(store, b);
+              counts[name] = (counts[name] ?? 0) + 1;
+            }
+            if (counts.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final e in counts.entries)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: pal.tint.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text('${e.key} ${e.value}',
+                          style: TextStyle(fontSize: 11.5, color: pal.tint)),
+                    ),
+                ],
+              ),
+            );
+          }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('点击账单上的分类标签可单独修改，或使用「批量分类」对已勾选账单统一分类。',
+                    style: TextStyle(fontSize: 11, color: pal.secondary)),
+              ),
+              TextButton.icon(
+                onPressed: c.store == null
+                    ? null
+                    : () => _batchCategorySheet(c.store!),
+                icon: const Icon(Icons.category_outlined, size: 15),
+                label: Text(tr('批量分类')),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 2),
         card([
           for (final b in bills.take(60)) _billRow(b),
         ]),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => setState(() => _step = 1),
-                child: Text(tr('上一步')),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: _importing ? null : _import,
-                icon: _importing
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check, size: 16),
-                label: Text(_importing ? '导入中…' : '导入 $selCount 笔'),
-              ),
-            ),
-          ],
-        ),
-        fieldHint('按备注自动匹配分类，可稍后修改；重复项按「日期+金额+备注」判定。'),
       ],
     );
   }
@@ -540,6 +745,25 @@ class _CsvImportPageState extends State<CsvImportPage> {
                   '${b.date.replaceFirst('T', ' ')} · ${b.type == 'income' ? '收入' : '支出'}${b.duplicate ? ' · 重复' : ''}',
                   style: TextStyle(fontSize: 11, color: pal.tertiary),
                 ),
+                if (c.store != null && !b.duplicate) ...[
+                  const SizedBox(height: 4),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _pickBillCategory(c.store!, b),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: pal.surfaceAlt,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${_catName(c.store!, b)} ▾',
+                        style: TextStyle(fontSize: 10.5, color: pal.secondary),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

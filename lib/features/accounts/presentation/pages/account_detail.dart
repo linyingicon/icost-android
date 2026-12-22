@@ -615,7 +615,7 @@ class AccountDetailPageState extends State<AccountDetailPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-                child: Text(acc.name,
+                child: Text(acc.displayName,
                     style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -879,6 +879,13 @@ class AccountDetailPageState extends State<AccountDetailPage> {
     final isBankCard = acc.type == 'fund' || acc.type == 'credit';
     final cardNo = '${acc.raw['cardNo'] ?? ''}'.replaceAll(RegExp(r'\s+'), '');
     if (isBankCard && cardNo.isNotEmpty) subParts.add('卡号 $cardNo');
+    if (isCredit) {
+      final exp = acc.cardExpiry;
+      if (exp.isNotEmpty) subParts.add('有效期 $exp');
+      final cvvVal = acc.cvv;
+      // 隐藏金额模式下同样遮住 CVV，避免旁人看到
+      if (cvvVal.isNotEmpty) subParts.add('CVV ${hide ? '****' : cvvVal}');
+    }
     final fpsId = '${acc.raw['fpsId'] ?? ''}'.trim();
     if (acc.type == 'fund' && fpsId.isNotEmpty) subParts.add('FPS ID $fpsId');
     final due = '${acc.raw['dueDate'] ?? ''}';
@@ -928,7 +935,7 @@ class AccountDetailPageState extends State<AccountDetailPage> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(acc.name,
+                child: Text(acc.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1142,7 +1149,7 @@ class AccountDetailPageState extends State<AccountDetailPage> {
                       children: [
                         for (final a in candidates)
                           optionRow(
-                            title: a.name,
+                            title: a.displayName,
                             sub:
                                 '${symbolOf(a.currency.isEmpty ? base : a.currency)}'
                                 '${fmtMoney(store.accTotalIn(a))}',

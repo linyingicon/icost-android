@@ -239,7 +239,7 @@ class _CreditManagerPageState extends State<CreditManagerPage> {
         : null;
 
     return chartCard(
-      title: a.name,
+      title: a.displayName,
       // used = -余额：欠款为正、溢缴款为负。溢缴款按正向资产展示为「溢缴 ¥X」，
       // 不再硬编码「-」前缀导致双负号 / 红字。
       right: hide

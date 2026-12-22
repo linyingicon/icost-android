@@ -91,7 +91,7 @@ void main() {
     await store.waitForWrites();
   });
 
-  test('SQLite v1 升级到 v4：补齐 payload_hash 列并移除空投影表，数据不丢', () async {
+  test('SQLite v1 升级到 v5：补齐 payload_hash 列、移除空投影表并补建财务索引表，数据不丢', () async {
     final dbPath = '${dir.path}/legacy.db';
     final keyPath = '${dir.path}/key/icost_data.key';
     final legacy = '${dir.path}/icost_state.json';
@@ -140,12 +140,12 @@ void main() {
         "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%_projection'");
     expect(tables, isEmpty);
     final ver = await db.rawQuery('PRAGMA user_version');
-    expect(ver.first['user_version'], 4);
+    expect(ver.first['user_version'], 5);
     await db.close();
     await store.waitForWrites();
   });
 
-  test('SQLite v3 升级到 v4：投影表被清理，主数据与快照保留', () async {
+  test('SQLite v3 升级到 v5：投影表被清理、财务索引表补建，主数据与快照保留', () async {
     final dbPath = '${dir.path}/v3.db';
     final keyPath = '${dir.path}/key/icost_data.key';
     final legacy = '${dir.path}/icost_state.json';
@@ -208,7 +208,7 @@ void main() {
     final stateRow = await db.query('app_state');
     expect(stateRow.first['payload_hash'], hash);
     final ver = await db.rawQuery('PRAGMA user_version');
-    expect(ver.first['user_version'], 4);
+    expect(ver.first['user_version'], 5);
     await db.close();
     await store.waitForWrites();
   });

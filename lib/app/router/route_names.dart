@@ -50,4 +50,20 @@ class RouteNames {
   static const String subscription = 'subscription';
   static const String cashflow = 'cashflow';
   static const String tagStats = 'tag-stats';
+
+  // v1.5.22 财务中心（15 项新增功能）
+  static const String financeCenter = 'finance-center';
+  static const String netWorthCenter = 'net-worth-center';
+  static const String savingsGoals = 'savings-goals';
+  static const String subscriptionsManager = 'subscriptions-manager';
+  static const String debtCenter = 'debt-center';
+  static const String aiBookkeeping = 'ai-bookkeeping';
+  static const String anomalyDetection = 'anomaly-detection';
+  static const String advisor = 'ai-advisor';
+  static const String healthScore = 'health-score';
+  static const String financeReports = 'finance-reports';
+  static const String household = 'household';
+  static const String vouchers = 'vouchers';
+  static const String widgetSettings = 'widget-settings';
+  static const String quickEntry = 'quick-entry';
 }

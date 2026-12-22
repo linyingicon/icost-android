@@ -790,6 +790,8 @@ Widget optionRow({
   String? iconAsset,
   Widget? iconChild,
   required String title,
+  /// 自定义标题：需要单独排版卡号尾号等后缀时传入，优先于 [title]。
+  Widget? titleWidget,
   String? sub,
   Widget? right,
   VoidCallback? onTap,
@@ -828,13 +830,16 @@ Widget optionRow({
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(tr(title),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
-                          color: titleColor ?? pal.label)),
+                  if (titleWidget != null)
+                    titleWidget
+                  else
+                    Text(tr(title),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w400,
+                            color: titleColor ?? pal.label)),
                   if (sub != null && sub.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -872,6 +877,7 @@ Widget pickRow({
   String? iconAsset,
   Widget? iconChild,
   required String title,
+  Widget? titleWidget,
   String? sub,
   required bool selected,
   VoidCallback? onTap,
@@ -885,6 +891,7 @@ Widget pickRow({
       iconAsset: iconAsset,
       iconChild: iconChild,
       title: title,
+      titleWidget: titleWidget,
       sub: sub,
       right: selected ? checkMark(size: 20) : const SizedBox.shrink(),
       onTap: onTap,

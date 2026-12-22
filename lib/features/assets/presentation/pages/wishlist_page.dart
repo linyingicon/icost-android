@@ -126,14 +126,14 @@ class _WishlistPageState extends State<WishlistPage> {
                 label: '支出账户',
                 value: sources
                         .where((a) => a.id == accId)
-                        .map((a) => a.name)
+                        .map((a) => a.displayName)
                         .firstOrNull ??
-                    sources.first.name,
+                    sources.first.displayName,
                 onTap: () async {
                   final picked = await showAppPickerSheet(
                     ctx,
                     title: '选择支出账户',
-                    options: [for (final a in sources) (a.id, a.name)],
+                    options: [for (final a in sources) (a.id, a.displayName)],
                     selected: accId,
                   );
                   if (picked != null) setSt(() => accId = picked);

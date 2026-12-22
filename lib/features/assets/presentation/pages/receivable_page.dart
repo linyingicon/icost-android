@@ -150,7 +150,7 @@ class _ReceivablePageState extends State<ReceivablePage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                _store.account(cashId)?.name ?? '请选择账户',
+                                _store.account(cashId)?.displayName ?? '请选择账户',
                                 style: TextStyle(fontSize: 14),
                               ),
                             ),
@@ -282,7 +282,7 @@ class _ReceivablePageState extends State<ReceivablePage> {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(a.name,
+                child: Text(a.displayName,
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,

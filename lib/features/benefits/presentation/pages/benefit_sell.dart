@@ -501,7 +501,7 @@ class _BenefitSellPageState extends State<BenefitSellPage> {
                               Icons.account_balance_wallet_outlined,
                               _accountId == null
                                   ? '账户'
-                                  : (store.account(_accountId)?.name ?? '账户'),
+                                  : (store.account(_accountId)?.displayName ?? '账户'),
                               _chooseAccount),
                         ],
                       ),

@@ -97,7 +97,8 @@ void main() {
         '记账',
         '资产与存钱',
         '数据与安全',
-        '系统与关于',
+        '个性化',
+        '提醒与关于',
       ]) {
         expect(profile, contains("groupTitle('$group')"),
             reason: '设置页缺少分组：$group');

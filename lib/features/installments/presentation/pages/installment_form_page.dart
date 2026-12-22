@@ -639,7 +639,7 @@ class _InstallmentFormPageState extends State<InstallmentFormPage> {
 
   String _accountName(String? id, {String empty = '请选择'}) {
     if (id == null || id.isEmpty) return empty;
-    return store.account(id)?.name ?? '已删除账户';
+    return store.account(id)?.displayName ?? '已删除账户';
   }
 
   String _tagLabel() {

@@ -80,7 +80,7 @@ class _TemplatePageState extends State<TemplatePage> {
                 ),
                 title: '${t['name'] ?? '模板'}',
                 sub:
-                    '${store.category('${t['catId']}')?.name ?? ''} · ${store.account('${t['accountId']}')?.name ?? '无账户'}',
+                    '${store.category('${t['catId']}')?.name ?? ''} · ${store.account('${t['accountId']}')?.displayName ?? '无账户'}',
                 right: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
                       '$symbol${fmtMoney(t['amount'] is num ? t['amount'] as num : 0)}',
@@ -139,7 +139,7 @@ class _TemplatePageState extends State<TemplatePage> {
                               color: pal.label)),
                       const SizedBox(width: 8),
                       Text(
-                          '${store.category('${t['catId']}')?.name ?? ''} · ${store.account('${t['accountId']}')?.name ?? '无账户'}',
+                          '${store.category('${t['catId']}')?.name ?? ''} · ${store.account('${t['accountId']}')?.displayName ?? '无账户'}',
                           style: TextStyle(fontSize: 11, color: pal.secondary)),
                     ]),
                   ),
@@ -230,12 +230,12 @@ class _TemplatePageState extends State<TemplatePage> {
               const SizedBox(height: 10),
               formPickerRow(
                 label: '账户',
-                value: store.account(accountId)?.name ?? '请选择',
+                value: store.account(accountId)?.displayName ?? '请选择',
                 onTap: () async {
                   final picked = await showAppPickerSheet(
                     ctx,
                     title: '选择账户',
-                    options: [for (final a in accounts) (a.id, a.name)],
+                    options: [for (final a in accounts) (a.id, a.displayName)],
                     selected: accountId,
                   );
                   if (picked != null) setSt(() => accountId = picked);

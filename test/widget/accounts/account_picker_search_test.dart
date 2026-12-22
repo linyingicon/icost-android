@@ -59,6 +59,41 @@ void main() {
     expect(find.text('没有找到匹配的账户'), findsOneWidget);
   });
 
+  testWidgets('同一银行多张卡时，选择器展示卡号后四位并支持按卡号搜索', (tester) async {
+    await _size(tester);
+    final s = _c().store!;
+    final accounts = s.state.accounts
+        .where((a) => !a.hidden && (a.type == 'fund' || a.type == 'credit'))
+        .take(2)
+        .toList();
+    accounts[0].raw['name'] = '招商银行';
+    accounts[0].raw['cardNo'] = '6222000000001234';
+    accounts[1].raw['name'] = '招商银行';
+    accounts[1].raw['cardNo'] = '6225000000005678';
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+            builder: (ctx) => ElevatedButton(
+                  onPressed: () =>
+                      showAccountPicker(ctx, title: '选择账户', accounts: accounts),
+                  child: const Text('open'),
+                )),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // 名称主体与尾号分开排版：长名称被省略时尾号仍独立完整显示。
+    expect(find.text('（1234）'), findsOneWidget);
+    expect(find.text('（5678）'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '5678');
+    await tester.pumpAndSettle();
+    expect(find.text('（1234）'), findsNothing);
+    expect(find.text('（5678）'), findsOneWidget);
+  });
+
   testWidgets('系统键盘弹出时弹层底部留出键盘高度，搜索结果不被遮挡', (tester) async {
     await _size(tester);
     const keyboardHeight = 300.0;

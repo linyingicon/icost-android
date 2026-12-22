@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:youshu_app/app/app_controller.dart';
 import 'package:youshu_app/data/models/models.dart';
+import 'package:youshu_app/data/datasources/store.dart';
 import 'package:youshu_app/app/app_shell.dart';
 import 'package:youshu_app/features/assets/presentation/pages/assets_page.dart';
 import 'package:youshu_app/features/records/presentation/pages/bills_page.dart';
@@ -14,6 +15,8 @@ import 'package:youshu_app/shared/formatters/formatters.dart';
 import 'package:youshu_app/features/settings/presentation/pages/profile_page.dart';
 import 'package:youshu_app/features/automation/presentation/pages/recurring_page.dart';
 import 'package:youshu_app/features/assets/presentation/pages/savings_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/finance_feature_registry.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
 import 'package:youshu_app/features/records/presentation/pages/tags_page.dart';
 import 'package:youshu_app/features/records/presentation/pages/template_page.dart';
 import 'package:youshu_app/features/automation/presentation/pages/tracking_page.dart';
@@ -42,6 +45,35 @@ void main() {
   testWidgets('存钱页能正常渲染（不抛异常）', (tester) async {
     await _render(tester, SavingsPage(controller: _controller()));
     expect(find.text('存钱'), findsOneWidget, reason: '存钱标题应可见');
+  });
+
+  testWidgets('存钱首页直接展示融合财务概览与高频工具', (tester) async {
+    await _render(tester, SavingsPage(controller: _controller()));
+
+    expect(find.text('财务概览'), findsOneWidget);
+    // 顶部概览标签和下方工具宫格各有一个「净资产」。
+    expect(find.text('净资产'), findsNWidgets(2));
+    expect(find.text('现金流'), findsOneWidget);
+    expect(find.text('订阅'), findsOneWidget);
+    expect(find.text('债务'), findsOneWidget);
+    expect(find.text('全部'), findsOneWidget);
+
+    await tester.tap(find.text('全部'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FinanceCenterPage), findsOneWidget);
+  });
+
+  testWidgets('财务功能全部关闭时，存钱首页不显示融合区', (tester) async {
+    final c = _controller();
+    for (final feature in kFinanceFeatures) {
+      c.store!.setFinanceFeatureEnabled(feature.id, false);
+    }
+    c.commit();
+
+    await _render(tester, SavingsPage(controller: c));
+
+    expect(find.text('财务概览'), findsNothing);
+    expect(find.text('全部工具'), findsNothing);
   });
 
   testWidgets('存钱页已归档计划弹层：空状态完整可见', (tester) async {

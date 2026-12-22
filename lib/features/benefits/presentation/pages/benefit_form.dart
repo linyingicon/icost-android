@@ -382,7 +382,7 @@ class _BenefitFormPageState extends State<BenefitFormPage> {
     }
     widget.controller.commit();
     final didRecord = shouldRecordPurchase && _cardId != null;
-    final accName = _cardId == null ? '' : (store.account(_cardId)?.name ?? '');
+    final accName = _cardId == null ? '' : (store.account(_cardId)?.displayName ?? '');
     // 明确反馈记账结果，避免「选了付款账户却不知道有没有扣款」。
     final msg = didRecord
         ? '已保存，并登记购买账单：¥${fmtMoney(cost)} 已从 $accName 扣除'
@@ -600,7 +600,7 @@ class _BenefitFormPageState extends State<BenefitFormPage> {
                 '所属权益账户',
                 _ownerAccountId == null
                     ? '不指定'
-                    : (store.account(_ownerAccountId)?.name ?? '不指定'),
+                    : (store.account(_ownerAccountId)?.displayName ?? '不指定'),
                 _chooseOwner),
             const SizedBox(height: 8),
             _selectRow(
@@ -679,7 +679,7 @@ class _BenefitFormPageState extends State<BenefitFormPage> {
                 '付款账户',
                 _cardId == null
                     ? '不指定'
-                    : (store.account(_cardId)?.name ?? '不指定'),
+                    : (store.account(_cardId)?.displayName ?? '不指定'),
                 _chooseCard),
             const SizedBox(height: 8),
             Text(tr('付款账户只用于买券扣款；券包显示在上面选择的权益账户中。'),

@@ -173,15 +173,15 @@ class _TodoPageState extends State<TodoPage> {
     final total = sum.total;
     String mood;
     if (total == 0) {
-      mood = '每一项计划，都从写下一件小事开始';
+      mood = '暂无待办事项';
     } else if (sum.open == 0) {
-      mood = '全部完成，今天很棒 🎉';
+      mood = '所有事项均已完成';
     } else if (sum.overdue > 0) {
-      mood = '有 ${sum.overdue} 项逾期，优先处理它们吧';
+      mood = '有 ${sum.overdue} 项已逾期，建议优先处理';
     } else if (sum.dueToday > 0) {
-      mood = '今天有 ${sum.dueToday} 项到期，别忘记啦';
+      mood = '今日有 ${sum.dueToday} 项到期，请及时处理';
     } else {
-      mood = '节奏不错，保持推进';
+      mood = '当前进度正常，请继续保持';
     }
 
     return Container(

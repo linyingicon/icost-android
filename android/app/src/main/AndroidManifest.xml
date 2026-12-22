@@ -37,7 +37,24 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- v1.5.22 长按应用图标快捷方式：记支出 / 记收入 / 财务中心 -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- v1.5.22 桌面小组件：今日支出 / 本月支出 / 账户余额 + 快捷记账按钮（仅主屏，不注册锁屏） -->
+        <receiver
+            android:name="com.icost.icost_flutter.YoushuWidgetProvider"
+            android:exported="true"
+            android:label="有数 · 今日速览">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/youshu_widget_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

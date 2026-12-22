@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:youshu_app/app/app_controller.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/features/accounts/presentation/pages/accounts_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
 import 'package:youshu_app/features/settings/presentation/pages/profile_page.dart';
 
 AppController _c() {
@@ -34,6 +35,21 @@ void main() {
     expect(find.textContaining('显示偏好'), findsOneWidget);
     // 原来重复的「资产管理设置」独立行已移除
     expect(find.text('资产管理设置'), findsNothing);
+  });
+
+  testWidgets('我的页：财务工具并入资产与存钱分组并可进入工作台', (tester) async {
+    await _size(tester, const Size(390, 2600));
+    final c = _c();
+    await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: ProfilePage(controller: c))));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    expect(find.text('财务工具'), findsOneWidget);
+    await tester.tap(find.text('财务工具'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FinanceCenterPage), findsOneWidget);
+    expect(find.text('财务速览'), findsOneWidget);
   });
 
   testWidgets('账户管理页：偏好四项已整页并入（无二级入口）', (tester) async {
@@ -67,6 +83,7 @@ void main() {
       '资产管理',
       '货币与汇率',
       '存钱设置',
+      '财务工具',
       '备份与同步',
       '密码保护',
       '数据与系统',

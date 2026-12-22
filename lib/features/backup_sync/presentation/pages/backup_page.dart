@@ -73,19 +73,21 @@ class _BackupPageState extends State<BackupPage> {
             title: '立即备份',
             sub: c.snapshotCount > 0
                 ? '已保留 ${c.snapshotCount} 份每日快照'
-                : '把当前账单保存为本地快照',
+                : '立即生成包含账单与偏好设置的本地快照',
             onTap: () async {
               final snap = await c.takeSnapshot();
               _refresh();
               _toast(snap == null
-                  ? '当前没有可备份的数据'
-                  : '已保存 ${snap.split('/').last}（共 ${store.state.records.length} 条）');
+                  ? '暂无可备份的数据'
+                  : '备份已生成：${snap.split('/').last}（${store.state.records.length} 条账单）');
             },
           ),
           optionRow(
             icon: Icons.upload_outlined,
             title: '恢复备份',
-            sub: info == null ? '暂无可用备份' : '可用备份：${info.count} 条记录',
+            sub: info == null
+                ? '暂无可用备份'
+                : '最近备份包含 ${info.count} 条账单及配套数据',
             onTap: () async {
               if (info == null) {
                 _toast('暂无可用备份');
@@ -99,9 +101,9 @@ class _BackupPageState extends State<BackupPage> {
               final ok = await askConfirm(
                   context,
                   '恢复备份？',
-                  '备份：${info.count} 条记录。\n'
-                      '当前：$cur 条记录、$curAcc 个账户。$diffText'
-                      '将用备份覆盖当前数据（覆盖前自动保留快照），此操作不可撤销。',
+                  '备份包含 ${info.count} 条账单，以及账户、分类、预算和应用偏好设置。\n'
+                      '当前数据：$cur 条账单、$curAcc 个账户。$diffText\n'
+                      '恢复后将整体替换当前数据。系统会在恢复前自动创建快照，必要时可回退；锁屏密码等本机安全设置将保留。',
                   okText: '恢复');
               if (ok != true) return;
               final done = await c.restoreBackupAsync();
@@ -111,10 +113,10 @@ class _BackupPageState extends State<BackupPage> {
                 final after = store.state.records.length;
                 final afterAcc = store.state.accounts.length;
                 _toast(after == info.count
-                    ? '已恢复 $after 条记录（账户 $afterAcc 个，核对一致）'
-                    : '已恢复 $after 条（备份 ${info.count} 条、账户 $afterAcc），请核对');
+                    ? '恢复完成：$after 条账单、$afterAcc 个账户，数量核对一致'
+                    : '恢复完成：当前 $after 条账单、$afterAcc 个账户；备份为 ${info.count} 条，请核对恢复结果');
               } else {
-                _toast('备份文件已损坏');
+                _toast('备份文件无法读取，可能已损坏或密码不正确');
               }
               _refresh();
             },
@@ -123,7 +125,7 @@ class _BackupPageState extends State<BackupPage> {
             optionRow(
               icon: Icons.playlist_add_outlined,
               title: '选择性恢复（按日期导入）',
-              sub: '只把备份里某段时间的账单并入当前，不动其余数据',
+              sub: '按日期、账户或账本筛选账单并合并到当前账本，不替换现有设置',
               onTap: () => _selectiveRestore(c),
             ),
         ]),
@@ -177,7 +179,7 @@ class _BackupPageState extends State<BackupPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(tr('选某天历史数据恢复；覆盖当前数据且不可撤销，解锁密码等设置保留。'),
+                    child: Text(tr('将恢复指定日期的快照并替换当前数据。恢复前会自动创建回退快照，锁屏密码等本机安全设置保留。'),
                         style: TextStyle(
                             fontSize: 11, color: pal.tertiary, height: 1.5)),
                   ),
@@ -199,8 +201,8 @@ class _BackupPageState extends State<BackupPage> {
                               final ok = await askConfirm(
                                   context,
                                   '恢复到 ${s.id}？',
-                                  '备份：${s.count} 条记录；当前：$cur 条。$diffText'
-                                      '将用该日快照覆盖当前数据（覆盖前自动保留快照），此操作不可撤销。',
+                                  '该快照包含 ${s.count} 条账单，当前有 $cur 条。$diffText\n'
+                                      '恢复后将替换当前数据；系统会在恢复前自动创建回退快照。',
                                   okText: '恢复');
                               if (ok != true || !mounted) return;
                               final restored =
@@ -212,8 +214,8 @@ class _BackupPageState extends State<BackupPage> {
                                 // 恢复后核对：条数一致才提示核对通过
                                 final after = store.state.records.length;
                                 _toast(after == restored
-                                    ? '已恢复 $after 条记录（${s.id}，核对一致）'
-                                    : '已恢复 $after 条（快照 $restored 条），请核对');
+                                    ? '恢复完成：$after 条账单，数量核对一致'
+                                    : '恢复完成：当前 $after 条，快照为 $restored 条，请核对恢复结果');
                               }
                               _refresh();
                             },
@@ -242,12 +244,13 @@ class _BackupPageState extends State<BackupPage> {
     final toNode = FocusNode();
     var accountIds = <String>{};
     String? ledger;
+    var includePreferences = false;
 
     String accountLabel() {
       if (accountIds.isEmpty) return '全部账户';
       final names = store.state.accounts
           .where((a) => accountIds.contains(a.id))
-          .map((a) => a.name)
+          .map((a) => a.displayName)
           .toList();
       if (names.isEmpty) return '已选 ${accountIds.length} 个账户';
       return names.length <= 2
@@ -303,7 +306,7 @@ class _BackupPageState extends State<BackupPage> {
                                   ? pal.tint
                                   : pal.tertiary,
                             ),
-                            title: Text(a.name,
+                            title: Text(a.displayName,
                                 style: TextStyle(
                                     fontSize: 13, color: pal.label)),
                             subtitle: Text(a.type == 'credit' ? '信用卡' : '账户',
@@ -394,10 +397,11 @@ class _BackupPageState extends State<BackupPage> {
                         color: pal.label)),
                 const SizedBox(height: 6),
                 Text(
-                  '只把备份里指定日期、指定账户 / 账本范围内的账单并入当前账本：\n'
-                  '· 只增不删，范围外的现有账单、账户结构、设置全部保持不变\n'
+                  '将备份中指定日期、账户或账本范围内的账单合并到当前账本：\n'
+                  '· 只增不删，范围外账单与账户结构保持不变\n'
                   '· 同一账单两边都有时以当前版本为准\n'
-                  '· 备份账单引用的账户/分类若当前没有，会一并补齐',
+                  '· 缺失的账户、分类和标签会自动补齐\n'
+                  '· 默认不修改偏好设置，可在下方选择一并恢复',
                   style:
                       TextStyle(fontSize: 12, color: pal.tertiary, height: 1.6),
                 ),
@@ -455,6 +459,16 @@ class _BackupPageState extends State<BackupPage> {
                     setSheet(() => ledger = picked.isEmpty ? null : picked);
                   },
                 ),
+                optionRow(
+                  icon: Icons.tune,
+                  title: '恢复偏好设置',
+                  sub: '预算、汇率、主题与功能显示等；不含密码和云登录凭据',
+                  right: icosSwitch(includePreferences, (v) {
+                    setSheet(() => includePreferences = v);
+                  }),
+                  onTap: () =>
+                      setSheet(() => includePreferences = !includePreferences),
+                ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -509,19 +523,23 @@ class _BackupPageState extends State<BackupPage> {
                                   '已存在跳过 ${preview.existingCount} 条。\n'
                                   '${samples.join('\n')}'
                                   '${preview.items.length < preview.matched || preview.matched > 5 ? '\n…' : ''}\n'
-                                  '只增不删，同 id 以当前为准。',
+                                  '账单只增不删，同 id 以当前为准。'
+                                  '${includePreferences ? '\n预算、汇率、主题和功能显示等偏好设置将采用备份值；密码及云登录凭据保留本机。' : ''}',
                               okText: '导入');
                           if (ok != true || !mounted) return;
                           final added = await c.mergeLocalBackupRange(from, to,
                               accountIds:
                                   accountIds.isEmpty ? null : accountIds,
-                              ledger: ledger);
+                              ledger: ledger,
+                              includePreferences: includePreferences);
                           if (!mounted) return;
+                          final preferenceText =
+                              includePreferences ? '，偏好设置已同步' : '';
                           _toast(added == null
                               ? '导入失败：备份不可用'
                               : added == 0
-                                  ? '没有新账单需要导入（重复的以当前为准）'
-                                  : '已并入 $added 条账单');
+                                  ? '没有新账单需要导入（重复账单以当前版本为准）$preferenceText'
+                                  : '已并入 $added 条账单$preferenceText');
                           _refresh();
                         },
                         style: ElevatedButton.styleFrom(

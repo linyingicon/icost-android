@@ -42,6 +42,10 @@ extension StoreAccounts on Store {
       'currency': currency,
       // 银行卡号从别处复制时常带空格/换行，统一去掉
       'cardNo': '${input['cardNo'] ?? ''}'.replaceAll(RegExp(r'\s+'), ''),
+      // 信用卡安全信息：CVV 只留数字，有效期统一 MM/YY；其他账户类型不落库
+      if (type == 'credit')
+        'cvv': '${input['cvv'] ?? ''}'.replaceAll(RegExp(r'\D'), ''),
+      if (type == 'credit') 'cardExpiry': '${input['cardExpiry'] ?? ''}'.trim(),
       'includeInNet': input['includeInNet'] != false,
       'hidden': input['hidden'] == true,
       'selectable': input['selectable'] != false,
@@ -116,9 +120,15 @@ extension StoreAccounts on Store {
     for (final e in patch.entries) {
       if (e.value == null) continue;
       // 卡号不论新增还是编辑都去掉空格（复制粘贴常带空格）
-      a.raw[e.key] = e.key == 'cardNo'
-          ? '${e.value}'.replaceAll(RegExp(r'\s+'), '')
-          : e.value;
+      if (e.key == 'cardNo') {
+        a.raw[e.key] = '${e.value}'.replaceAll(RegExp(r'\s+'), '');
+      } else if (e.key == 'cvv') {
+        a.raw[e.key] = '${e.value}'.replaceAll(RegExp(r'\D'), '');
+      } else if (e.key == 'cardExpiry') {
+        a.raw[e.key] = '${e.value}'.trim();
+      } else {
+        a.raw[e.key] = e.value;
+      }
     }
     if (patch.containsKey('balance')) {
       final v = round2(num.tryParse('${patch['balance']}') ?? 0);

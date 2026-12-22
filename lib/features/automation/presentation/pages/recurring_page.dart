@@ -916,13 +916,13 @@ class _RecurringPageState extends State<RecurringPage> {
                           ),
                           formPickerRow(
                             label: '账户',
-                            value: store.account(accountId)?.name ?? '请选择',
+                            value: store.account(accountId)?.displayName ?? '请选择',
                             onTap: () async {
                               final picked = await showAppPickerSheet(
                                 ctx,
                                 title: '选择账户',
                                 options: [
-                                  for (final a in accounts) (a.id, a.name)
+                                  for (final a in accounts) (a.id, a.displayName)
                                 ],
                                 selected: accountId,
                               );

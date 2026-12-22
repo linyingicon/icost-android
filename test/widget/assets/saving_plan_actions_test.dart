@@ -16,8 +16,13 @@ AppController _controller() {
 }
 
 Future<void> _openPlanSheet(WidgetTester t, AppController c) async {
+  // v1.6.7 的存钱页改为懒加载 SliverList，计划卡片在财务概览与模板网格之后。
+  // 放大测试视口，保证计划卡片已进入构建范围，再用原有交互断言。
+  t.view.physicalSize = const Size(390, 1600);
+  t.view.devicePixelRatio = 1.0;
+  addTearDown(() => t.view.reset());
   await t.pumpWidget(MaterialApp(home: SavingsPage(controller: c)));
-  await t.pump();
+  await t.pumpAndSettle();
   await t.tap(find.text('换手机').first);
   await t.pumpAndSettle();
   expect(find.text('归档计划'), findsOneWidget);

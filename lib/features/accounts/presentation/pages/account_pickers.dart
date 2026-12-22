@@ -368,7 +368,11 @@ class _RcSourcePickerSheetState extends State<_RcSourcePickerSheet> {
     final q = query.trim().toLowerCase();
     final filtered = q.isEmpty
         ? widget.cards
-        : widget.cards.where((a) => a.name.toLowerCase().contains(q)).toList();
+        : widget.cards
+            .where((a) =>
+                a.displayName.toLowerCase().contains(q) ||
+                a.cardNo.toLowerCase().contains(q))
+            .toList();
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -468,9 +472,8 @@ class _RcSourcePickerSheetState extends State<_RcSourcePickerSheet> {
                             accountTypeIcon(a.type, a.icon, size: 38),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(a.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              child: AccountNameText(
+                                  account: a,
                                   style: TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w600,

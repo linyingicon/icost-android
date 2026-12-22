@@ -118,7 +118,11 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             null;
         break;
       case 'claim':
-        ok = store.settleClaim(r.id, amount: take, accountId: res.accountId);
+        ok = store.settleClaim(r.id,
+            amount: take,
+            accountId: res.accountId,
+            currency: res.currency,
+            full: res.full);
         break;
       case 'transfer':
         ok = store.confirmTransferArrival(r.id,
@@ -126,7 +130,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         break;
       case 'settlement':
         ok = store.confirmSettlementArrival(r.id,
-            amount: take, accountId: res.accountId);
+            amount: take,
+            accountId: res.accountId,
+            currency: res.currency,
+            full: res.full);
         break;
     }
     if (!ok) {
@@ -173,8 +180,15 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
   }
 
   /// 到账金额 + 到账账户 + 可选优惠 / 手续费弹层（从原「延迟到账」页迁入）。
-  Future<({num amount, String accountId, num discount, num fee})?> _askArrival(
-      Record r, String kind, double remain) async {
+  Future<
+      ({
+        num amount,
+        String accountId,
+        String currency,
+        bool full,
+        num discount,
+        num fee
+      })?> _askArrival(Record r, String kind, double remain) async {
     final accounts = store.state.accounts
         .where((a) =>
             !a.hidden &&
@@ -204,15 +218,47 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     }
     final total = _arrivalTotal(r, kind);
     final arrived = total - remain;
-    final ctl = TextEditingController(text: fmtMoney(remain));
+    final sourceCur = kind == 'transfer'
+        ? (r.toCurrency ?? r.currency)
+        : r.currency;
+    final fxSupported = kind == 'claim' || kind == 'settlement';
+    var fullSettle = true;
+    var currency = sourceCur;
+    List<String> currenciesOf(String accId) {
+      if (!fxSupported) return [sourceCur];
+      final a = store.account(accId);
+      if (a == null) return [sourceCur];
+      final codes = store.accSubs(a).map((s) => s.code).toList();
+      if (codes.isEmpty) return [a.currency];
+      if (!codes.contains(currency)) {
+        currency = codes.contains(sourceCur) ? sourceCur : codes.first;
+      }
+      return codes;
+    }
+
+    currenciesOf(accountId);
+    final ctl = TextEditingController(
+        text: fmtMoney(currency == sourceCur
+            ? remain
+            : store.convert(remain, sourceCur, currency)));
     final discCtl = TextEditingController();
     final feeCtl = TextEditingController();
     final res = await showAppSheet<
-            ({num amount, String accountId, num discount, num fee})>(
+            ({
+          num amount,
+          String accountId,
+          String currency,
+          bool full,
+          num discount,
+          num fee
+        })>(
         context: context,
         isScrollControlled: true,
         builder: (ctx) => StatefulBuilder(
-              builder: (ctx, setSheet) => SafeArea(
+              builder: (ctx, setSheet) {
+                final accCurrencies = currenciesOf(accountId);
+                final crossCur = fxSupported && currency != sourceCur;
+                return SafeArea(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                       16, 10, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
@@ -233,6 +279,13 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                             ' · ${tr('剩余')} ${symbolOf(kind == 'transfer' ? r.toCurrency ?? r.currency : r.currency)}${fmtMoney(remain)}',
                             style: TextStyle(
                                 fontSize: 11.5, color: pal.secondary)),
+                        if (crossCur) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                              '按汇率折算约 ${symbolOf(currency)}${fmtMoney(store.convert(remain, sourceCur, currency))}，可修改为实际到账金额',
+                              style: TextStyle(
+                                  fontSize: 11, color: pal.tint)),
+                        ],
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -262,7 +315,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                        '${tr('第')} ${e.key + 1} ${tr('批')} · ${store.account('${b['accountId'] ?? ''}')?.name ?? ''}',
+                                        '${tr('第')} ${e.key + 1} ${tr('批')} · ${store.account('${b['accountId'] ?? ''}')?.displayName ?? ''}',
                                         style: TextStyle(
                                             fontSize: 12, color: pal.label)),
                                   ),
@@ -280,14 +333,17 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                         const SizedBox(height: 12),
                         card([
                           appNumberField(ctx,
-                              label: '到账金额',
+                              label: '到账金额（$currency）',
                               ctl: ctl,
-                              hint: fmtMoney(remain),
+                              hint: fmtMoney(crossCur
+                                  ? store.convert(remain, sourceCur, currency)
+                                  : remain),
                               onChanged: () => setSheet(() {})),
                           settingRow(
                             icon: Icons.account_balance_wallet_outlined,
                             label: '到账账户',
-                            value: store.account(accountId)?.name ?? '请选择',
+                            value: store.account(accountId)?.displayName ??
+                                '请选择',
                             onTap: () async {
                               final id = await showAccountPicker(
                                 ctx,
@@ -296,11 +352,102 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                                 selectedId: accountId,
                               );
                               if (id != null && id.isNotEmpty) {
-                                setSheet(() => accountId = id);
+                                setSheet(() {
+                                  accountId = id;
+                                  currenciesOf(id);
+                                  ctl.text = fmtMoney(currency == sourceCur
+                                      ? remain
+                                      : store.convert(
+                                          remain, sourceCur, currency));
+                                });
                               }
                             },
                           ),
+                          if (fxSupported && accCurrencies.length > 1)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 2, 14, 10),
+                              child: Wrap(
+                                spacing: 8,
+                                children: accCurrencies.map((c) {
+                                  return ChoiceChip(
+                                    label: Text(c),
+                                    selected: c == currency,
+                                    onSelected: (_) {
+                                      setSheet(() {
+                                        final old = currency;
+                                        currency = c;
+                                        final v =
+                                            num.tryParse(ctl.text.trim());
+                                        if (v != null && v > 0) {
+                                          ctl.text = fmtMoney(store.convert(
+                                              v, old, currency));
+                                        }
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                            ),
                         ]),
+                        if (crossCur) ...[
+                          const SizedBox(height: 6),
+                          SwitchListTile(
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 4),
+                            dense: true,
+                            value: fullSettle,
+                            onChanged: (v) =>
+                                setSheet(() => fullSettle = v),
+                            title: Text('本次全额结清',
+                                style: TextStyle(
+                                    fontSize: 12.5, color: pal.label)),
+                            subtitle: Text(
+                                fullSettle
+                                    ? '实际到账与应收的差额计入汇兑损益，不留剩余待收。'
+                                    : '按部分到账登记，剩余金额仍待到账。',
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: pal.tertiary)),
+                          ),
+                          if (fullSettle)
+                            Builder(builder: (_) {
+                              final input =
+                                  num.tryParse(ctl.text.trim()) ?? 0;
+                              final isIncome = kind == 'claim' ||
+                                  r.type == 'income';
+                              final srcBase = store.convert(
+                                  remain, sourceCur, store.baseCurrency());
+                              final arriveBase = store.convert(
+                                  input, currency, store.baseCurrency());
+                              final fx = isIncome
+                                  ? arriveBase - srcBase
+                                  : srcBase - arriveBase;
+                              if (input <= 0 || fx.abs() < 0.01) {
+                                return const SizedBox.shrink();
+                              }
+                              final loss = fx < 0;
+                              return Container(
+                                margin: const EdgeInsets.only(top: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: (loss ? pal.red : pal.green)
+                                      .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  loss
+                                      ? '预计汇兑损失 ${symbolOf(store.baseCurrency())}${fmtMoney(fx.abs())}，计入汇兑损益（不重复扣款）'
+                                      : '预计汇兑收益 ${symbolOf(store.baseCurrency())}${fmtMoney(fx)}，计入汇兑损益',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color:
+                                          loss ? pal.red : pal.green),
+                                ),
+                              );
+                            }),
+                        ],
                         const SizedBox(height: 12),
                         Text(tr('本次到账附带的优惠 / 手续费（选填，各自单独记一笔）'),
                             style: TextStyle(
@@ -314,14 +461,21 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                         ]),
                         const SizedBox(height: 16),
                         primaryButton('确定', () {
-                          final v = num.tryParse(ctl.text.trim()) ?? remain;
-                          final take =
-                              v <= 0 ? remain : (v > remain ? remain : v);
+                          final v = num.tryParse(ctl.text.trim());
+                          final sameCur = currency == sourceCur;
+                          final fallback = sameCur
+                              ? remain
+                              : store.convert(remain, sourceCur, currency);
+                          final take = v == null || v <= 0
+                              ? fallback
+                              : (sameCur && v > remain ? remain : v);
                           final disc = inputNumber(discCtl.text.trim());
                           final fee = inputNumber(feeCtl.text.trim());
                           Navigator.pop(ctx, (
                             amount: take,
                             accountId: accountId,
+                            currency: currency,
+                            full: crossCur && fullSettle,
                             discount: disc < 0 ? 0 : disc,
                             fee: fee < 0 ? 0 : fee
                           ));
@@ -330,7 +484,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                     ),
                   ),
                 ),
-              ),
+              );
+              },
             ));
     Future<void>.delayed(const Duration(milliseconds: 400), () {
       ctl.dispose();

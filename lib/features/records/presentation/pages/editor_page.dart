@@ -7,6 +7,7 @@ import 'package:youshu_app/app/app_controller.dart';
 import 'package:youshu_app/core/utils/money.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/data/datasources/store.dart';
+import 'package:youshu_app/shared/widgets/account_name_text.dart';
 import 'package:youshu_app/shared/widgets/common.dart';
 import 'package:youshu_app/features/accounts/presentation/widgets/account_picker.dart';
 import 'package:youshu_app/features/aa/presentation/pages/aa_page.dart';
@@ -588,6 +589,34 @@ class _EditorPageState extends State<EditorPage> {
                 ],
               ),
             ),
+          if (cross && _amount > 0)
+            Builder(builder: (_) {
+              final base = store.baseCurrency();
+              final fx = store.convert(received, _toCur, base) -
+                  store.convert(_amount, _currency, base);
+              if (fx.abs() < 0.01) return const SizedBox.shrink();
+              final loss = fx < 0;
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                      color: (loss ? pal.red : pal.green)
+                          .withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(7)),
+                  child: Text(
+                    '预计换汇${loss ? '损失' : '收益'} '
+                    '${symbolOf(base)}${fmtMoney(fx.abs())}'
+                    '，保存后计入汇兑损益（不重复扣余额）',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: loss ? pal.red : pal.green),
+                  ),
+                ),
+              );
+            }),
           if (mainlandToHk && savedTripOutRate > 0)
             Padding(
               padding: const EdgeInsets.only(top: 3),
@@ -703,7 +732,10 @@ class _EditorPageState extends State<EditorPage> {
         'settlementExpectedAt':
             '${_settlementExpectedAt!.year}-${_settlementExpectedAt!.month.toString().padLeft(2, '0')}-${_settlementExpectedAt!.day.toString().padLeft(2, '0')}',
       if ((_type == 'expense' || _type == 'income') && _isDelayedSettlement)
+        ...{
         'settlementAccountId': _accountId,
+        'settlementCurrency': _currency,
+      },
       'note': _note.text,
       'date': date,
       'photo': _photo,
@@ -1450,9 +1482,7 @@ class _EditorPageState extends State<EditorPage> {
     final symbol = symbolOf(_currency);
     final acc = store.account(_accountId);
     final noAccLabel = store.state.settings.assetsEnabled ? '选择账户' : '不选账户';
-    final accLabel = acc == null
-        ? noAccLabel
-        : (acc.name.length > 5 ? '${acc.name.substring(0, 5)}…' : acc.name);
+    final accLabel = acc == null ? noAccLabel : acc.chipDisplayName;
     return Container(
       height: 34,
       color: pal.bg,
@@ -1923,12 +1953,15 @@ class _EditorPageState extends State<EditorPage> {
         child: Row(
           children: [
             Expanded(
-              child: Text(acc?.name ?? label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: acc == null ? pal.secondary : pal.label)),
+              child: acc == null
+                  ? Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: 13, color: pal.secondary))
+                  : AccountNameText(
+                      account: acc,
+                      style: TextStyle(fontSize: 13, color: pal.label)),
             ),
             const SizedBox(width: 4),
             Icon(Icons.keyboard_arrow_right, size: 16, color: pal.secondary),

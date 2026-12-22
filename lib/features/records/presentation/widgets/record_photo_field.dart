@@ -4,7 +4,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:youshu_app/data/datasources/record_photo.dart';
 import 'package:youshu_app/data/datasources/store.dart';
 import 'package:youshu_app/shared/widgets/record_photo_image.dart';
+import 'package:youshu_app/shared/widgets/record_photo_viewer.dart';
 import 'package:youshu_app/shared/theme/app_colors.dart';
+
+export 'package:youshu_app/shared/widgets/record_photo_viewer.dart'
+    show RecordPhotoViewer;
 
 /// 删除已不再被任何账单引用的照片文件（复制账单会共享同一路径，
 /// 直接删会让原账单裂图）。调用前应先让当前记录脱离该路径。
@@ -117,7 +121,14 @@ class _RecordPhotoFieldState extends State<RecordPhotoField> {
   @override
   Widget build(BuildContext context) {
     final has = widget.value != null && widget.value!.isNotEmpty;
-    final img = has ? recordPhotoImage(widget.value) : null;
+    // 缩略图只需 72/96 逻辑像素，按 3 倍屏限幅解码（216/288px），
+    // 避免每条账单都解码 1600px 原图把内存吃满。
+    final img = has
+        ? recordPhotoImage(
+            widget.value,
+            cacheWidth: (widget.compact ? 72 : 140) * 3,
+          )
+        : null;
     if (img == null && !has) {
       return GestureDetector(
         onTap: _menu,
@@ -173,29 +184,6 @@ class _RecordPhotoFieldState extends State<RecordPhotoField> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 全屏查看凭证照片。
-class RecordPhotoViewer extends StatelessWidget {
-  const RecordPhotoViewer({super.key, required this.photo});
-
-  final String photo;
-
-  @override
-  Widget build(BuildContext context) {
-    final img = recordPhotoImage(photo, fit: BoxFit.contain);
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: Center(
-        child: img ?? Text('图片无法加载', style: TextStyle(color: Colors.white70)),
       ),
     );
   }

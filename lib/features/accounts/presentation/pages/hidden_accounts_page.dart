@@ -176,7 +176,7 @@ class _HiddenAccountsPageState extends State<HiddenAccountsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(a.name,
+                      Text(a.displayName,
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

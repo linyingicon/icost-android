@@ -79,6 +79,17 @@ extension StoreRecords on Store {
           : type == 'transfer',
     };
     if (xborder) rec['xborder'] = true;
+    // 多币种：记录交易时使用的汇率（1 原币 = ? 本位币）与折合本位币金额快照。
+    // 只对非本位币的新账单写入；历史原币金额永不因汇率变化而改写。
+    final baseCur = baseCurrency();
+    if (currency != baseCur) {
+      final fx = input['fxRate'] is num && (input['fxRate'] as num) > 0
+          ? (input['fxRate'] as num).toDouble()
+          : rateOf(currency) / rateOf(baseCur);
+      rec['fxRate'] = fx;
+      rec['fxBaseCurrency'] = baseCur;
+      rec['fxBaseAmount'] = round2(amount * fx);
+    }
     if (input['channel'] != null && '${input['channel']}'.isNotEmpty) {
       rec['channel'] = '${input['channel']}';
     }
@@ -141,6 +152,8 @@ extension StoreRecords on Store {
         rec['settlementExpectedAt'] = expected;
         rec['settlementAccountId'] =
             '${input['settlementAccountId'] ?? rec['accountId'] ?? ''}';
+        rec['settlementCurrency'] =
+            '${input['settlementCurrency'] ?? rec['currency'] ?? ''}';
         rec['settlementArrivedAmount'] = 0;
       }
     }
@@ -161,6 +174,8 @@ extension StoreRecords on Store {
     if ('${rec['rcAccountId'] ?? ''}'.isNotEmpty) recomputePendingRcPoints();
     // 优惠 / 手续费拆成独立账单，显示在主账单上方并真正影响余额与统计
     _addFeeDiscountRecords(rec);
+    // 跨币种转账换汇损益（noBalance 从属账单，只计统计）
+    _addTransferFxRecord(rec);
     if (aaPlan != null) _createAaGroup(rec, aaPlan);
     markRecordsChanged();
     return Record(rec);
@@ -278,6 +293,73 @@ extension StoreRecords on Store {
     }
     // 手续费已由独立账单计入统计，转账主单不再重复计算
     if (isTransfer && fee > 0) main['feeIncluded'] = true;
+  }
+
+  /// 跨币种转账换汇损益：按本币口径比较「转出本金」与「实际到账本金」。
+  /// 生成 noBalance 从属账单：只进收支统计（汇兑损益），不再改动账户余额——
+  /// 两个币种账户的余额已由转账主单的转出 / 转入两条腿实际变动，避免重复扣减。
+  /// 编辑转账时随手续费从属账单一起删除重建；到账时单独登记的费用不受影响。
+  void _addTransferFxRecord(Map<String, dynamic> main) {
+    if (main['type'] != 'transfer') return;
+    // 分批 / 在途转账的损益在全额到账前可能变化，仍按当前到账额估算；
+    // 统计层会跳过未到账主单的从属账单（见 stats_background）。
+    final srcCur = '${main['currency'] ?? ''}';
+    final destCur = '${main['toCurrency'] ?? ''}';
+    if (srcCur.isEmpty || destCur.isEmpty || srcCur == destCur) return;
+    final srcAmt = num.tryParse('${main['amount'] ?? 0}') ?? 0;
+    if (srcAmt <= 0) return;
+    final destAmt = main['toAmount'] != null
+        ? (num.tryParse('${main['toAmount']}') ?? 0)
+        : convert(srcAmt, srcCur, destCur);
+    if (destAmt <= 0) return;
+    final base = baseCurrency();
+    var diff = convert(destAmt, destCur, base) -
+        convert(srcAmt, srcCur, base);
+    // 到账侧（feeSide=to）的手续费 / 优惠已经体现在 toAmount 里，并由独立的
+    // 手续费 / 优惠从属账单计入收支；这里必须剔除，避免把手续费误算成汇兑损益。
+    // 转出侧（from）费用只增加转出扣款、不影响到账金额，不在上述差额中，无需调整。
+    final feeSide = '${main['feeSide'] ?? 'to'}';
+    final discountSide = '${main['discountSide'] ?? feeSide}';
+    final fee = num.tryParse('${main['fee'] ?? 0}') ?? 0;
+    final discount = num.tryParse('${main['discount'] ?? 0}') ?? 0;
+    if (feeSide == 'to' && fee > 0) {
+      diff += convert(fee, srcCur, base);
+    }
+    if (discountSide == 'to' && discount > 0) {
+      diff -= convert(discount, srcCur, base);
+    }
+    diff = round2(diff);
+    // 金额过小（舍入差 / 仅手续费）不生成汇兑账单
+    if (diff.abs() < 0.01) return;
+    final gain = diff > 0;
+    final list = state.raw['records'] as List? ?? const [];
+    final e = <String, dynamic>{
+      // 必须有 id：否则详情页 / 索引按 id 查不到，账单点进去显示「账单不存在」。
+      'id': _uid(),
+      'type': gain ? 'income' : 'expense',
+      'amount': diff.abs(),
+      'currency': base,
+      'catId': gain ? 'other_i' : 'other',
+      'accountId': '${main['toAccountId'] ?? main['accountId'] ?? ''}',
+      'date': main['date'],
+      'note': gain ? '换汇收益' : '换汇损失',
+      'tagIds': const <String>[],
+      'ledger': main['ledger'],
+      'companionOf': main['id'],
+      'fxPnl': true,
+      // 转账主单不计收支，但换汇损益要进入收支统计
+      'excludeFromStats': false,
+      'excludeFromBudget': true,
+      'noBalance': true,
+      'fee': 0.0,
+      'discount': 0,
+    };
+    // 插到转账主单之后：保证刚保存的主单仍是列表第一条（与手续费单在主单前
+    // 的排序不同，换汇损益不参与金额构成，仅作损益留痕）。
+    final mainIdx = list.indexWhere((x) =>
+        x is Map && '${x['id'] ?? ''}' == '${main['id'] ?? ''}');
+    list.insert(mainIdx >= 0 ? mainIdx + 1 : 0, e);
+    _apply(e, 1);
   }
 
   // ---- AA 账单 ----
@@ -890,6 +972,8 @@ extension StoreRecords on Store {
         next['settlementExpectedAt'] = expected;
         next['settlementAccountId'] =
             '${input['settlementAccountId'] ?? next['accountId'] ?? ''}';
+        next['settlementCurrency'] =
+            '${input['settlementCurrency'] ?? next['currency'] ?? ''}';
         next.putIfAbsent('settlementArrivedAmount', () => 0);
         next.remove('settlementArrivedAt');
       } else {
@@ -905,6 +989,7 @@ extension StoreRecords on Store {
         next.remove('settlementExpectedAt');
         next.remove('settlementArrivedAmount');
         next.remove('settlementAccountId');
+        next.remove('settlementCurrency');
         next.remove('settlementArrivedAt');
       }
     } else if ((type != 'expense' && type != 'income') ||
@@ -913,6 +998,7 @@ extension StoreRecords on Store {
       next.remove('settlementExpectedAt');
       next.remove('settlementArrivedAmount');
       next.remove('settlementAccountId');
+      next.remove('settlementCurrency');
       next.remove('settlementArrivedAt');
     }
 
@@ -1074,6 +1160,8 @@ extension StoreRecords on Store {
     }
     // 按编辑后的优惠 / 手续费重建从属账单
     _addFeeDiscountRecords(next);
+    // 按新金额 / 汇率重建换汇损益从属账单（旧 fxPnl 账单已在上方统一清理）
+    _addTransferFxRecord(next);
     // AA 主账单改了账户 / 日期 / 账本时，让代付转账跟随
     if (old['aaId'] != null) _syncAaTransfer(next);
     // 改到别的账户后，旧账户可能已经没有账单了，余额同步归零

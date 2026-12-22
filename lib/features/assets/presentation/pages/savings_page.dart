@@ -11,6 +11,7 @@ import 'package:youshu_app/shared/formatters/formatters.dart';
 import 'package:youshu_app/features/assets/presentation/pages/saving_plan_form_page.dart';
 import 'package:youshu_app/features/reminders/presentation/pages/todo_page.dart';
 import 'package:youshu_app/features/assets/presentation/pages/wishlist_page.dart';
+import 'package:youshu_app/features/assets/presentation/widgets/savings_finance_section.dart';
 import 'package:youshu_app/shared/widgets/dialogs/dialog.dart';
 import 'package:youshu_app/shared/widgets/visible_tab.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
@@ -25,7 +26,8 @@ class SavingsPage extends StatefulWidget {
 
 class _SavingsPageState extends State<SavingsPage>
     with VisibleTabMixin<SavingsPage> {
-  /// 综合页分段：存钱计划 / 待办清单 / 愿望清单
+  /// 综合页分段：存钱计划 / 待办清单 / 愿望清单。
+  /// 财务概览与高频工具直接融入存钱计划页，不单独增加分段。
   String _seg = 'plan';
 
   @override
@@ -96,6 +98,7 @@ class _SavingsPageState extends State<SavingsPage>
           ),
           children: [
             if (_seg == 'plan') ...[
+              SavingsFinanceSection(controller: widget.controller),
               _templateGrid(),
               SizedBox(height: 18),
               // 我的计划标题 + 数量 + 已归档入口（对齐 Web）
@@ -484,21 +487,21 @@ class _SavingsPageState extends State<SavingsPage>
                             fontSize: 17, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 12),
                     // 圆环 + 三栏统计（对齐 Web plan detail）
+                    // 窄屏下三块金额可能很长：圆环缩到 64，统计块等分剩余宽度并省略超长文本。
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
                         SizedBox(
-                          width: 72,
-                          height: 72,
+                          width: 64,
+                          height: 64,
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
                               SizedBox(
-                                width: 72,
-                                height: 72,
+                                width: 64,
+                                height: 64,
                                 child: CircularProgressIndicator(
                                   value: pct,
-                                  strokeWidth: 6,
+                                  strokeWidth: 5,
                                   backgroundColor: pal.bg,
                                   valueColor: AlwaysStoppedAnimation(
                                       pct >= 1 ? pal.posGreen : pal.tint),
@@ -506,15 +509,20 @@ class _SavingsPageState extends State<SavingsPage>
                               ),
                               Text('${(pct * 100).round()}%',
                                   style: TextStyle(
-                                      fontSize: 15,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ),
-                        _statMini('已存', '$symbol${fmtMoney(saved)}'),
-                        _statMini('目标', '$symbol${fmtMoney(target)}'),
-                        _statMini('剩余',
-                            remain > 0 ? '$symbol${fmtMoney(remain)}' : '已达成'),
+                        const SizedBox(width: 8),
+                        Expanded(child: _statMini('已存', '$symbol${fmtMoney(saved)}')),
+                        const SizedBox(width: 6),
+                        Expanded(child: _statMini('目标', '$symbol${fmtMoney(target)}')),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _statMini('剩余',
+                              remain > 0 ? '$symbol${fmtMoney(remain)}' : '已达成'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -772,7 +780,7 @@ class _SavingsPageState extends State<SavingsPage>
 
   String _accountName(List<Account> accounts, String? id) {
     for (final a in accounts) {
-      if (a.id == id) return a.name;
+      if (a.id == id) return a.displayName;
     }
     return '请选择';
   }
@@ -826,7 +834,7 @@ class _SavingsPageState extends State<SavingsPage>
                   final picked = await showAppPickerSheet(
                     ctx,
                     title: '选择存入账户',
-                    options: [for (final a in sources) (a.id, a.name)],
+                    options: [for (final a in sources) (a.id, a.displayName)],
                     selected: accId,
                   );
                   if (picked != null) setSt(() => accId = picked);

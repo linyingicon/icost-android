@@ -15,6 +15,8 @@ import 'package:youshu_app/shared/formatters/formatters.dart';
 import 'package:youshu_app/features/dashboard/presentation/pages/review_page.dart';
 import 'package:youshu_app/features/automation/presentation/pages/subscription_page.dart';
 import 'package:youshu_app/features/analytics/presentation/pages/tag_stats_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/finance_feature_registry.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
 import 'package:youshu_app/shared/widgets/visible_tab.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
 
@@ -398,6 +400,9 @@ class ChartsPageState extends State<ChartsPage>
           // ② 洞察入口卡（对齐 Web：订阅扣款 / 现金流预测 / 月度回顾 / 标签统计）
           _insightEntryCard(),
 
+          // 高频财务工具直接展示在统计页；显隐由设置页统一控制。
+          _financeQuickCard(),
+
           // ③ 本期洞察卡：最大分类 / 笔数 / 日均 / 单笔最大
           if (st.chartCardOn('insight'))
             _insightCard(store, stat, cats, symbol),
@@ -540,6 +545,90 @@ class ChartsPageState extends State<ChartsPage>
   Widget _cardTitle(String text) => Text(text,
       style: TextStyle(
           fontSize: 15, fontWeight: FontWeight.w600, color: pal.label));
+
+  /// 高频财务功能区：具体入口直接放在统计页，设置页只控制显隐。
+  Widget _financeQuickCard() {
+    final store = widget.controller.store;
+    if (store == null) return const SizedBox.shrink();
+
+    final byId = {for (final f in kFinanceFeatures) f.id: f};
+    final features = <FinanceFeature>[
+      for (final id in kFinanceQuickFeatureIds)
+        if (byId[id] != null && store.financeFeatureEnabled(id)) byId[id]!,
+    ];
+    if (features.isEmpty) return const SizedBox.shrink();
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _cardTitle('财务工具'),
+              const Spacer(),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          FinanceCenterPage(controller: widget.controller)));
+                },
+                child: Text(tr('全部功能'),
+                    style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 12,
+            children: [
+              for (final feature in features)
+                _financeQuickTile(feature),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _financeQuickTile(FinanceFeature feature) {
+    final color = feature.color(pal);
+    return SizedBox(
+      width: 72,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => feature.open(context, widget.controller),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(feature.icon, size: 20, color: color),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                feature.shortTitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.2,
+                    color: pal.label,
+                    fontWeight: FontWeight.w500),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   /// 洞察入口卡：对齐 Web 首屏，订阅扣款 / 现金流预测 / 月度回顾 / 标签统计
   Widget _insightEntryCard() {
@@ -1244,7 +1333,7 @@ class ChartsPageState extends State<ChartsPage>
     }
     final list = [
       for (final e in map.entries)
-        (name: store.account(e.key)?.name ?? '其他', value: e.value)
+        (name: store.account(e.key)?.displayName ?? '其他', value: e.value)
     ]..sort((a, b) => b.value.compareTo(a.value));
     // 同 _categoryBreakdown：剩余部分合并进「其他」，保证占比合计 100%
     return _mergeRest(list);
@@ -1309,7 +1398,7 @@ class ChartsPageState extends State<ChartsPage>
       title: '选择账户范围',
       options: [
         for (final a in store.state.accounts)
-          if (!a.hidden) (id: a.id, label: a.name),
+          if (!a.hidden) (id: a.id, label: a.displayName),
       ],
       selected: _accountFilter,
     );

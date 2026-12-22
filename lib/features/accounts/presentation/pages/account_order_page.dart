@@ -72,7 +72,7 @@ class _AccountOrderPageState extends State<AccountOrderPage> {
                 key: ValueKey(a.id),
                 dense: true,
                 leading: Icon(Icons.drag_handle, color: pal.tertiary),
-                title: Text(a.name,
+                title: Text(a.displayName,
                     style: TextStyle(fontSize: 14, color: pal.label)),
                 subtitle: a.hidden
                     ? Text('已隐藏',

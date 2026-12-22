@@ -78,7 +78,7 @@ void main() {
       expect(src, contains('migration_history'));
       expect(src, contains('kStateStoreSchemaVersion'));
       expect(File('lib/core/database/database_version.dart').readAsStringSync(),
-          contains('kStateStoreSchemaVersion = 4'));
+          contains('kStateStoreSchemaVersion = 5'));
       expect(File('lib/data/migrations/boot_migration.dart').readAsStringSync(),
           contains('kRuleSchemaVersionConst'));
     });

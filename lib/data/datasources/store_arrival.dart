@@ -5,12 +5,16 @@ extension StoreArrival on Store {
   bool _recClosed(Map<String, dynamic> raw) =>
       ledgerIsClosed('${raw['ledger'] ?? ''}');
 
-  /// 追加一条到账批次明细到主单：[{amount, accountId, date}, ...]。
-  /// 四类待到账（退款/报销/转账在途/收支延迟）统一留痕，支持分批进不同卡。
+  /// 追加一条到账批次明细到主单：[{amount, currency, sourceAmount, accountId, date}, ...]。
+  /// 四类待到账（退款/报销/转账在途/收支延迟）统一留痕，支持分批进不同卡、
+  /// 不同币种。[amount] 是到账币种的实际金额；[sourceAmount] 是折合回账单
+  /// 原币种的金额，用于剩余额度与全额到账判断。
   void _appendArrivalBatch(
     Map<String, dynamic> raw, {
     required num amount,
     required String accountId,
+    String? currency,
+    num? sourceAmount,
   }) {
     final list = (raw['arrivalBatches'] as List? ?? <dynamic>[])
         .whereType<Map>()
@@ -18,6 +22,8 @@ extension StoreArrival on Store {
         .toList();
     list.add(<String, dynamic>{
       'amount': round2(amount),
+      if (currency != null && currency.isNotEmpty) 'currency': currency,
+      if (sourceAmount != null) 'sourceAmount': round2(sourceAmount),
       'accountId': accountId,
       'date': isoNow(),
     });
@@ -29,18 +35,22 @@ extension StoreArrival on Store {
       raw.remove('arrivalBatches');
 
   /// 把一笔到账金额按收支方向记到指定账户（收支延迟到账分批入账用）。
-  /// 与 _apply 的收支口径一致，但账户/金额由参数指定，支持每批独立进不同卡。
+  /// 与 _apply 的收支口径一致，但账户/金额/币种由参数指定，支持每批独立进
+  /// 不同卡、不同币种（如港币支出、人民币到账）。
   void _applySettlementBatch(
     Map<String, dynamic> raw,
     String accountId,
     num amount,
-    int dir,
-  ) {
+    int dir, {
+    String? currency,
+  }) {
     if (amount <= 0) return;
     final acc = account(accountId);
     if (acc == null) return;
     final subs = accSubs(acc);
-    final recCur = '${raw['currency'] ?? acc.currency}';
+    final recCur = (currency != null && currency.isNotEmpty)
+        ? currency
+        : '${raw['currency'] ?? acc.currency}';
     final hit =
         subs.firstWhere((x) => x.code == recCur, orElse: () => subs.first);
     final inAcc = hit.code == recCur
@@ -52,6 +62,58 @@ extension StoreArrival on Store {
       hit.balance = round2(hit.balance - inAcc * dir);
     }
     _syncAcc(acc, subs);
+  }
+
+  /// 收支延迟到账跨币种时，按本币口径生成一笔已实现汇兑损益从属账单。
+  /// 只进收支统计（noBalance），不再改动账户余额——到账币种账户余额已由
+  /// [_applySettlementBatch] 按实际到账额变动，避免重复扣款。
+  ///
+  /// 方向：收入（如港币应收、人民币到账）实际本币少于应收 = 汇兑损失；
+  /// 支出（如港币应付、人民币购汇支付）实际购汇本币多于原币 = 汇兑损失。
+  void _addSettlementFxRecord(
+    Map<String, dynamic> main, {
+    required String accountId,
+    required String sourceCurrency,
+    required num sourceAmount,
+    required String arrivalCurrency,
+    required num arrivalAmount,
+  }) {
+    if (sourceCurrency.isEmpty ||
+        arrivalCurrency.isEmpty ||
+        sourceCurrency == arrivalCurrency) {
+      return;
+    }
+    final base = baseCurrency();
+    final srcBase = convert(sourceAmount, sourceCurrency, base);
+    final arriveBase = convert(arrivalAmount, arrivalCurrency, base);
+    final isIncome = '${main['type']}' == 'income';
+    // 收入：到账 - 应收；支出：应付 - 实际购汇支出。正=收益，负=损失。
+    final fx = round2(isIncome ? arriveBase - srcBase : srcBase - arriveBase);
+    if (fx.abs() < 0.01) return;
+    final gain = fx > 0;
+    final list = state.raw['records'] as List? ?? <dynamic>[];
+    final e = <String, dynamic>{
+      'id': _uid(),
+      'type': gain ? 'income' : 'expense',
+      'amount': fx.abs(),
+      'currency': base,
+      'catId': gain ? 'other_i' : 'other',
+      'accountId': accountId,
+      'date': isoNow(),
+      'note': gain ? '汇兑收益 · 到账' : '汇兑损失 · 到账',
+      'tagIds': const <String>[],
+      'ledger': main['ledger'],
+      'companionOf': '${main['id']}',
+      'fxPnl': true,
+      'arrivalExtra': true,
+      'noBalance': true,
+      'excludeFromBudget': true,
+      'excludeFromStats': main['excludeFromStats'] == true,
+      'fee': 0.0,
+      'discount': 0,
+    };
+    list.insert(0, e);
+    _apply(e, 1);
   }
 
   /// 某笔待到账「上一批用的到账卡」账户 ID（供弹层默认带出）。
@@ -170,7 +232,11 @@ extension StoreArrival on Store {
   /// 收支延迟到账：登记一笔到账金额（可部分），到账后才真正扣/加账户余额。
   /// 余额变动完全复用 _apply：先回退旧已到账额，改字段后再应用新已到账额，
   /// 净增量 = 本次到账额；完全到账时清标记并把 accountId 同步为到账账户。
-  bool confirmSettlementArrival(String id, {num? amount, String? accountId}) {
+  bool confirmSettlementArrival(String id,
+      {num? amount,
+      String? accountId,
+      String? currency,
+      bool full = false}) {
     markRecordsChanged();
     for (final r in records) {
       final raw = r.raw;
@@ -189,9 +255,32 @@ extension StoreArrival on Store {
           num.tryParse('${raw['settlementArrivedAmount'] ?? 0}') ?? 0;
       final remain = round2(total - arrived);
       if (remain <= 0) return false;
-      var take = amount == null ? remain : round2(amount);
-      if (take <= 0) return false;
-      if (take > remain) take = remain;
+      final srcCur = '${raw['currency'] ?? baseCurrency()}';
+      // 到账币种：本次选择优先，其次记账时预设，最后回退账单币种。
+      final arriveCur = (currency != null && currency.isNotEmpty)
+          ? currency
+          : '${raw['settlementCurrency'] ?? srcCur}';
+      final inputArrival = amount == null ? null : round2(amount);
+      final cross = arriveCur != srcCur;
+      final expectedArrival =
+          cross ? round2(convert(remain, srcCur, arriveCur)) : remain;
+      var takeSrc = remain;
+      var takeArrival = expectedArrival;
+      if (full) {
+        // 全额结清：剩余原币全部核销，实际到账以填写金额为准，差额走汇兑损益。
+        takeSrc = remain;
+        takeArrival = inputArrival ?? expectedArrival;
+      } else if (inputArrival != null) {
+        takeSrc = cross
+            ? round2(convert(inputArrival, arriveCur, srcCur))
+            : inputArrival;
+        if (takeSrc <= 0) return false;
+        if (takeSrc > remain) takeSrc = remain;
+        // 部分到账按原币比例折算到账币种，避免多入。
+        takeArrival =
+            cross ? round2(convert(takeSrc, srcCur, arriveCur)) : takeSrc;
+      }
+      if (takeSrc <= 0 || takeArrival <= 0) return false;
       final hadBatches = r.arrivalBatches.isNotEmpty;
       // 本次到账账户：优先本次选择，否则沿用上批，否则原账户
       var target = (accountId != null && account(accountId) != null)
@@ -199,22 +288,46 @@ extension StoreArrival on Store {
           : '${raw['settlementAccountId'] ?? ''}';
       if (account(target) == null) target = '${raw['accountId'] ?? ''}';
 
-      final next = round2(arrived + take);
+      final next = round2(arrived + takeSrc);
       final done = round2(total - next) <= 0.005;
       if (hadBatches) {
         // 已有分批明细：本批独立入账到本次账户，不搬动之前批次
         raw['settlementAccountId'] = target;
-        _appendArrivalBatch(raw, amount: take, accountId: target);
+        raw['settlementCurrency'] = arriveCur;
+        _appendArrivalBatch(raw,
+            amount: takeArrival,
+            accountId: target,
+            currency: arriveCur,
+            sourceAmount: takeSrc);
         raw['settlementArrivedAmount'] = next;
-        _applySettlementBatch(raw, target, take, 1);
+        _applySettlementBatch(raw, target, takeArrival, 1,
+            currency: arriveCur);
+        _addSettlementFxRecord(raw,
+            accountId: target,
+            sourceCurrency: srcCur,
+            sourceAmount: takeSrc,
+            arrivalCurrency: arriveCur,
+            arrivalAmount: takeArrival);
       } else {
         // 首笔 / 老数据无明细：沿用原「回退旧额→应用新额」口径，
         // 保证一次性全额到账与既有行为完全一致
         _apply(raw, -1);
         raw['settlementAccountId'] = target;
-        _appendArrivalBatch(raw, amount: take, accountId: target);
+        raw['settlementCurrency'] = arriveCur;
+        _appendArrivalBatch(raw,
+            amount: takeArrival,
+            accountId: target,
+            currency: arriveCur,
+            sourceAmount: takeSrc);
         raw['settlementArrivedAmount'] = next;
-        _apply(raw, 1);
+        _applySettlementBatch(raw, target, takeArrival, 1,
+            currency: arriveCur);
+        _addSettlementFxRecord(raw,
+            accountId: target,
+            sourceCurrency: srcCur,
+            sourceAmount: takeSrc,
+            arrivalCurrency: arriveCur,
+            arrivalAmount: takeArrival);
       }
       if (done) {
         // 完全到账：转到普通收支口径，accountId 同步为最后一批到账账户

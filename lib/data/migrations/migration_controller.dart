@@ -59,6 +59,7 @@ class MigrationController {
     _safe(() => clearBuiltinDemoCredential(st));
     _safe(() => fixRcChoiceRate(st));
     _safe(() => fixRcAccountName(st));
+    _safe(() => fixMissingRecordIds(st));
     _safe(() => syncRulesToCurrent(st));
     _safe(() => _store?.reconcileAllRcBalances());
     _safe(() => ensureModelSchema(st));
@@ -188,6 +189,15 @@ class MigrationController {
     }
     st.raw['rcAccountRenamed'] = true;
     if (changed) _saveNow(st);
+  }
+
+  /// 修复 v1.6.6 换汇损益等从属账单漏写 id，导致点进去显示「账单不存在」。
+  /// 幂等：没有空 id 时不落盘；导入 / 恢复进来的脏数据也会在启动时补好。
+  void fixMissingRecordIds(IcostState st) {
+    final store = _store;
+    if (store == null) return;
+    final fixed = store.repairMissingRecordIds();
+    if (fixed > 0 && !_readOnly) _saveNow(st);
   }
 
   /// 老数据规则同步（版本化、幂等，恢复 / 导入的老数据也会触发）。

@@ -205,6 +205,35 @@ extension StoreSettings on Store {
     return c;
   }
 
+  /// 财务扩展功能的外层入口显隐。未写入配置时默认显示，保证旧版本升级后
+  /// 功能入口不丢失；关闭状态随 settings 一起进入本地快照与完整备份。
+  bool financeFeatureEnabled(String id) {
+    final s = state.settings.raw;
+    final visibility = s['financeFeatureVisibility'];
+    if (visibility is Map && visibility.containsKey(id)) {
+      return visibility[id] == true;
+    }
+    return true;
+  }
+
+  void setFinanceFeatureEnabled(String id, bool enabled) {
+    final s = state.settings.raw;
+    final raw = s['financeFeatureVisibility'];
+    final visibility = raw is Map<String, dynamic>
+        ? raw
+        : <String, dynamic>{};
+    if (enabled) {
+      visibility.remove(id);
+    } else {
+      visibility[id] = false;
+    }
+    if (visibility.isEmpty) {
+      s.remove('financeFeatureVisibility');
+    } else {
+      s['financeFeatureVisibility'] = visibility;
+    }
+  }
+
   /// 界面显示名 = 本地昵称，与登录账号(username)相互独立。
   /// 登录账号仅用于身份/同步，昵称是用户可随时修改的展示名（首页、我的、账号中心大卡）。
   String accountDisplayName() {

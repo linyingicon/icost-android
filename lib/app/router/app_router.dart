@@ -42,6 +42,20 @@ import 'package:youshu_app/features/analytics/presentation/pages/tag_stats_page.
 import 'package:youshu_app/features/records/presentation/pages/tags_page.dart';
 import 'package:youshu_app/features/records/presentation/pages/template_page.dart';
 import 'package:youshu_app/features/records/presentation/pages/combo_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/advisor_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/ai_bookkeeping_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/anomaly_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/debt_center_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_center_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/finance_reports_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/health_score_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/household_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/net_worth_center_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/quick_entry_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/savings_goals_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/subscriptions_manager_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/vouchers_page.dart';
+import 'package:youshu_app/features/finance_center/presentation/pages/widget_settings_page.dart';
 import 'route_names.dart';
 import '../config/environment.dart';
 
@@ -156,6 +170,39 @@ class AppRouter {
         return CashflowPage(controller: controller);
       case RouteNames.tagStats:
         return TagStatsPage(controller: controller);
+      // v1.5.22 财务中心
+      case RouteNames.financeCenter:
+        return FinanceCenterPage(controller: controller);
+      case RouteNames.netWorthCenter:
+        return NetWorthCenterPage(controller: controller);
+      case RouteNames.savingsGoals:
+        return SavingsGoalsPage(controller: controller);
+      case RouteNames.subscriptionsManager:
+        return SubscriptionsManagerPage(controller: controller);
+      case RouteNames.debtCenter:
+        return DebtCenterPage(controller: controller);
+      case RouteNames.aiBookkeeping:
+        return AiBookkeepingPage(controller: controller);
+      case RouteNames.anomalyDetection:
+        return AnomalyPage(controller: controller);
+      case RouteNames.advisor:
+        return AdvisorPage(controller: controller);
+      case RouteNames.healthScore:
+        return HealthScorePage(controller: controller);
+      case RouteNames.financeReports:
+        return FinanceReportsPage(controller: controller);
+      case RouteNames.household:
+        return HouseholdPage(controller: controller);
+      case RouteNames.vouchers:
+        return VouchersPage(controller: controller);
+      case RouteNames.widgetSettings:
+        return WidgetSettingsPage(controller: controller);
+      case RouteNames.quickEntry:
+        return QuickEntryPage(
+          controller: controller,
+          initialType:
+              Uri.base.queryParameters['type'] == 'income' ? 'income' : 'expense',
+        );
       default:
         return AppShell(controller: controller);
     }

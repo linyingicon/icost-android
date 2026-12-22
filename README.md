@@ -1,11 +1,11 @@
 # icost-android（有数 YouShu）
 
-> 有数（YouShu）是一款 Flutter 记账 / 个人财务管理应用。当前版本 `1.5.21+194`。
+> 有数（YouShu）是一款 Flutter 记账 / 个人财务管理应用。当前版本 `1.6.7+203`。
 
 ## 项目概览
 
 - **类型**：Flutter App（仅 `android/` / `web/` 平台）
-- **版本**：`1.5.21+194`（versionName 1.5.21 / versionCode 194）
+- **版本**：`1.6.7+203`（versionName 1.6.7 / versionCode 203）
 - **技术栈**：Flutter 3.50.2 / Dart 3.14.2
 - **包名**：`com.youshu.app`（Android namespace `com.icost.icost_flutter`）
 

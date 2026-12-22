@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:youshu_app/app/app_controller.dart';
@@ -86,8 +85,8 @@ void main() {
     final parts = state.rangeFrom.split('-');
     await tester.tap(find.text('${parts[1]}/${parts[2]}'));
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
-    expect(find.byType(CupertinoDatePicker), findsOneWidget,
-        reason: '点日期按钮应弹出日期滚轮');
+    expect(find.byType(ListWheelScrollView), findsOneWidget,
+        reason: '点日期按钮应弹出连续日期滚轮');
   });
 
   testWidgets('左右平移保持跨度不变', (tester) async {

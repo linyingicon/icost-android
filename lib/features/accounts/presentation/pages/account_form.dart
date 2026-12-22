@@ -49,6 +49,15 @@ class AccountFormSheetState extends State<AccountFormSheet> {
   /// 卡号：储蓄卡填储蓄卡卡号，信用卡填信用卡卡号（选填）
   late TextEditingController cardNo;
 
+  /// 信用卡 CVV 安全码（选填，3–4 位数字，默认隐藏输入）
+  late TextEditingController cvv;
+
+  /// 信用卡卡片有效期 MM/YY（选填）
+  late TextEditingController cardExpiry;
+
+  /// CVV 是否明文显示（默认遮住，点眼睛切换）
+  bool _cvvVisible = false;
+
   /// 香港储蓄卡的 FPS ID（转数快识别码，选填）
   late TextEditingController fpsId;
   String currency = 'CNY';
@@ -114,6 +123,8 @@ class AccountFormSheetState extends State<AccountFormSheet> {
         TextEditingController(text: '${a?.raw['counterparty'] ?? ''}');
     note = TextEditingController(text: '${a?.raw['note'] ?? ''}');
     cardNo = TextEditingController(text: '${a?.raw['cardNo'] ?? ''}');
+    cvv = TextEditingController(text: '${a?.raw['cvv'] ?? ''}');
+    cardExpiry = TextEditingController(text: '${a?.raw['cardExpiry'] ?? ''}');
     fpsId = TextEditingController(text: '${a?.raw['fpsId'] ?? ''}');
     _icon = '${a?.raw['icon'] ?? p?['icon'] ?? ''}';
     _typeName = '${p?['name'] ?? a?.name ?? ''}';
@@ -250,6 +261,8 @@ class AccountFormSheetState extends State<AccountFormSheet> {
       counterparty,
       note,
       cardNo,
+      cvv,
+      cardExpiry,
       fpsId
     ]) {
       c.dispose();
@@ -334,6 +347,34 @@ class AccountFormSheetState extends State<AccountFormSheet> {
             '出账日账单计入当期', billInPeriod, (v) => setState(() => billInPeriod = v)),
         // 积分归属改由 Reward+ 账户编辑页的「积分来源账户」统一控制，
         // 信用卡编辑页不再提供开关。
+        // 信用卡附加安全信息放在既有字段之后，避免挤动上方「账单日 / 还款日期」等既有布局
+        _field('卡片有效期', cardExpiry,
+            hint: '选填，MM/YY，如 08/28',
+            keyboardType: TextInputType.datetime,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
+              LengthLimitingTextInputFormatter(5),
+            ]),
+        _field('CVV 安全码', cvv,
+            hint: '选填，卡背面 3 位数字（AE 为 4 位）',
+            obscure: !_cvvVisible,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4),
+            ],
+            suffixIcon: IconButton(
+              tooltip: _cvvVisible ? '隐藏 CVV' : '显示 CVV',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: Icon(
+                  _cvvVisible
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                  color: pal.tertiary),
+              onPressed: () => setState(() => _cvvVisible = !_cvvVisible),
+            )),
       ],
       if (type == 'receivable' || type == 'payable') ...[
         _field('对方', counterparty, hint: '如 张三 / 公司'),
@@ -991,7 +1032,12 @@ class AccountFormSheetState extends State<AccountFormSheet> {
   }
 
   Widget _field(String label, TextEditingController c,
-      {bool number = false, String? hint}) {
+      {bool number = false,
+      String? hint,
+      bool obscure = false,
+      TextInputType? keyboardType,
+      List<TextInputFormatter>? inputFormatters,
+      Widget? suffixIcon}) {
     return Container(
       margin: EdgeInsets.only(top: 10),
       padding: EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -1029,13 +1075,16 @@ class AccountFormSheetState extends State<AccountFormSheet> {
           else
             TextField(
               controller: c,
-              keyboardType: TextInputType.text,
+              keyboardType: keyboardType ?? TextInputType.text,
+              obscureText: obscure,
+              inputFormatters: inputFormatters,
               style: TextStyle(fontSize: 15, color: pal.label),
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 hintText: hint,
                 hintStyle: TextStyle(fontSize: 13, color: pal.tertiary),
+                suffixIcon: suffixIcon,
               ),
             ),
         ],
@@ -1220,7 +1269,7 @@ class AccountFormSheetState extends State<AccountFormSheet> {
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final names = <String>[
-      for (final id in rcSourceAccountIds) store.account(id)?.name ?? id,
+      for (final id in rcSourceAccountIds) store.account(id)?.displayName ?? id,
     ];
     return GestureDetector(
       onTap: () async {
@@ -1354,6 +1403,25 @@ class AccountFormSheetState extends State<AccountFormSheet> {
       showAppToast(context, '账户名称不能为空');
       return;
     }
+    // 信用卡附加字段校验：CVV 3–4 位数字（可空）；有效期 MM/YY（可空，自动规范化）
+    var cvvDigits = '';
+    var expiryNorm = '';
+    if (type == 'credit') {
+      cvvDigits = cvv.text.replaceAll(RegExp(r'\D'), '');
+      if (cvvDigits.isNotEmpty && (cvvDigits.length < 3 || cvvDigits.length > 4)) {
+        showAppToast(context, 'CVV 安全码应为 3–4 位数字');
+        return;
+      }
+      final expRaw = cardExpiry.text.trim();
+      if (expRaw.isNotEmpty) {
+        final norm = normalizeCardExpiry(expRaw);
+        if (norm == null) {
+          showAppToast(context, '卡片有效期格式应为 MM/YY，如 08/28');
+          return;
+        }
+        expiryNorm = norm;
+      }
+    }
     final bal = inputNumber(balance.text.trim());
     // 地区由后台按最终账户名判定（不依赖手选）；名字识别不出时沿用选卡时的 region
     final finalRegion = store.regionByName(n) ?? region;
@@ -1380,6 +1448,8 @@ class AccountFormSheetState extends State<AccountFormSheet> {
           'multiCur': false,
           'singleCurrency': true,
           'cardNo': cardNo.text.replaceAll(RegExp(r'\s+'), ''),
+          if (type == 'credit') 'cvv': cvvDigits,
+          if (type == 'credit') 'cardExpiry': expiryNorm,
           'fpsId': fpsId.text.trim(),
           'splitGroup': splitGroup,
           'subs': [
@@ -1437,6 +1507,8 @@ class AccountFormSheetState extends State<AccountFormSheet> {
       'currency': outCurrency,
       'balance': signed,
       'cardNo': cardNo.text.replaceAll(RegExp(r'\s+'), ''),
+      if (type == 'credit') 'cvv': cvvDigits,
+      if (type == 'credit') 'cardExpiry': expiryNorm,
       'fpsId': fpsId.text.trim(),
       'region': finalRegion,
       'multiCur': outMulti,

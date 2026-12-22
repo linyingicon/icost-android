@@ -18,7 +18,12 @@ import 'package:youshu_app/core/security/key_manager.dart';
 
 /// 后台编码结果：[plain] 为完整 JSON（含同步时间戳），[fingerprint] 为
 /// 排除 syncMeta.updatedAt 后的业务指纹，用于判断业务数据是否真的变化。
-typedef EncodedState = ({String plain, String fingerprint});
+typedef EncodedState = ({
+  String plain,
+  String fingerprint,
+  Map<String, int> financeIndex
+});
+
 
 int _countRecords(String text) {
   try {
@@ -127,7 +132,11 @@ EncodedState encodeStatePayload(Map<String, dynamic> data) {
     biz['syncMeta'] = m;
   }
   final fingerprint = sha256.convert(utf8.encode(jsonEncode(biz))).toString();
-  return (plain: plain, fingerprint: fingerprint);
+  return (
+    plain: plain,
+    fingerprint: fingerprint,
+    financeIndex: financeIndexFromData(data),
+  );
 }
 
 /// 在后台 isolate 解析 SQLite 主 payload：覆盖安装后旧数据往往更大，
@@ -245,6 +254,8 @@ class SqliteStateStore implements StatePersistence {
             // 列已存在（部分增量升级场景）时忽略，保证可重复升级。
           }
         }
+        // v5（v1.5.22）：只新增派生索引表，不改旧表结构、不触碰旧数据。
+        if (oldVersion < 5) await _migrateV4ToV5(db);
       }
 
       Future<Database> openWith(bool cipher) {
@@ -313,6 +324,54 @@ class SqliteStateStore implements StatePersistence {
       id INTEGER PRIMARY KEY AUTOINCREMENT, migration_name TEXT NOT NULL,
       source_version TEXT, target_version TEXT, payload_hash TEXT,
       status TEXT NOT NULL, created_at TEXT NOT NULL, completed_at TEXT)''');
+    await _createFinanceTables(db);
+  }
+
+  /// v5 新增表：`finance_index`（派生条数索引）与 `finance_meta`（元信息）。
+  /// 均为幂等建表（IF NOT EXISTS），不引用、不修改任何旧表。
+  Future<void> _createFinanceTables(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS finance_index (
+      collection TEXT PRIMARY KEY, item_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL)''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS finance_meta (
+      key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_finance_index_updated ON finance_index(updated_at)');
+  }
+
+  /// v4 → v5 安全迁移：补建财务中心派生索引表，写一条迁移历史；旧表与旧数据
+  /// 一律不删除、不改写。重复执行安全（建表幂等 + 迁移历史按名称查重）。
+  Future<void> _migrateV4ToV5(DatabaseExecutor db) async {
+    await _createFinanceTables(db);
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.insert(
+        'finance_meta',
+        {
+          'key': 'finance_schema_version',
+          'value': kFinanceIndexSchemaVersion,
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    try {
+      final exist = await db.query('migration_history',
+          columns: ['id'],
+          where: 'migration_name = ?',
+          whereArgs: ['schema_v4_to_v5_finance_index'],
+          limit: 1);
+      if (exist.isEmpty) {
+        await db.insert('migration_history', {
+          'migration_name': 'schema_v4_to_v5_finance_index',
+          'source_version': '4',
+          'target_version': '5',
+          'payload_hash': null,
+          'status': 'completed',
+          'created_at': now,
+          'completed_at': now,
+        });
+      }
+    } catch (_) {
+      // 迁移历史表异常不得阻断升级；新表已建好即可继续启动。
+    }
   }
 
   /// v4：移除从未写入的空投影表（旧 v2 预留的 records_projection 等 7 张表）。
@@ -377,7 +436,8 @@ class SqliteStateStore implements StatePersistence {
             migration: true,
             sourceVersion: '${old.state!.raw['version'] ?? 'legacy'}',
             fingerprint: prep.fingerprint,
-            refreshCaches: false);
+            refreshCaches: false,
+            financeIndex: prep.financeIndex);
         final check = (await db.query('app_state', where: 'id = 1')).first;
         if ('${check['payload_hash'] ?? ''}' != prep.hash) {
           return LoadResult(LoadStatus.corrupt, error: 'JSON 迁移回读校验失败，旧文件已保留');
@@ -449,6 +509,7 @@ class SqliteStateStore implements StatePersistence {
     bool migration = false,
     String? sourceVersion,
     bool refreshCaches = true,
+    Map<String, int>? financeIndex,
   }) async {
     final db = await _database;
     final fp = fingerprint.isEmpty ? _hash(plain) : fingerprint;
@@ -502,6 +563,37 @@ class SqliteStateStore implements StatePersistence {
             'created_at': now,
             'completed_at': now,
           });
+        }
+        // v5：财务中心派生索引随主 payload 在同一事务内原子更新
+        // （主数据与索引要么一起成功、要么一起回滚，不会出现不一致）。
+        if (financeIndex != null) {
+          final now = DateTime.now().toUtc().toIso8601String();
+          for (final e in financeIndex.entries) {
+            await txn.insert(
+                'finance_index',
+                {
+                  'collection': e.key,
+                  'item_count': e.value,
+                  'updated_at': now,
+                },
+                conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          await txn.insert(
+              'finance_meta',
+              {
+                'key': 'finance_schema_version',
+                'value': kFinanceIndexSchemaVersion,
+                'updated_at': now,
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace);
+          await txn.insert(
+              'finance_meta',
+              {
+                'key': 'finance_index_updated_at',
+                'value': now,
+                'updated_at': now,
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace);
         }
       });
     });
@@ -625,7 +717,8 @@ class SqliteStateStore implements StatePersistence {
             sealed: prep.sealed,
             hash: prep.hash,
             fingerprint: prep.fingerprint,
-            recordCount: count);
+            recordCount: count,
+            financeIndex: prep.financeIndex);
       } catch (e) {
         // P0-03：写失败默认直接报错（不清空、不删除数据库）。
         // 仅当明确是数据库文件损坏时才尝试备份原文件后重建；
@@ -654,7 +747,8 @@ class SqliteStateStore implements StatePersistence {
             sealed: prep.sealed,
             hash: prep.hash,
             fingerprint: prep.fingerprint,
-            recordCount: count);
+            recordCount: count,
+            financeIndex: prep.financeIndex);
       }
     });
     _writeQueue = task.catchError((_) {});
@@ -666,8 +760,13 @@ class SqliteStateStore implements StatePersistence {
   /// 安全约束：isolate 不可用、异常或超时一律直接抛出，禁止回退到主 isolate
   /// 同步编码/加密大账本；本次保存在上层失败并提示，内存数据与磁盘旧数据
   /// 都不会被覆盖。
-  Future<({String plain, String sealed, String hash, String fingerprint})>
-      _encodeInBackground(Map<String, dynamic> data) async {
+  Future<({
+    String plain,
+    String sealed,
+    String hash,
+    String fingerprint,
+    Map<String, int> financeIndex
+  })> _encodeInBackground(Map<String, dynamic> data) async {
     final keyInfo = await _ensureKey();
     final args = <String, dynamic>{'key': keyInfo.key, 'data': data};
     final Map<String, dynamic> m;
@@ -677,11 +776,19 @@ class SqliteStateStore implements StatePersistence {
     } catch (e) {
       throw StateError('后台保存编码/加密失败（已中止，不覆盖原数据）：$e');
     }
+    final idx = <String, int>{};
+    final rawIdx = m['financeIndex'];
+    if (rawIdx is Map) {
+      rawIdx.forEach((k, v) {
+        idx['$k'] = v is int ? v : (v is num ? v.toInt() : 0);
+      });
+    }
     return (
       plain: m['plain'] as String,
       sealed: m['sealed'] as String,
       hash: m['hash'] as String,
       fingerprint: m['fingerprint'] as String,
+      financeIndex: idx,
     );
   }
 
@@ -841,6 +948,8 @@ class SqliteStateStore implements StatePersistence {
         await txn.delete('app_state');
         await txn.delete('backup_snapshots');
         await txn.delete('migration_history');
+        await txn.delete('finance_index');
+        await txn.delete('finance_meta');
       });
     } catch (_) {
       // 显式重置也应能修复损坏数据库：移除数据库文件并重建空 schema。

@@ -857,7 +857,7 @@ class _AssetsPageState extends State<AssetsPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.name,
+                    Text(a.displayName,
                         style: TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 2),
@@ -984,7 +984,7 @@ class _AssetsPageState extends State<AssetsPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(a.name,
+                        Text(a.displayName,
                             style: TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.w400)),
                         SizedBox(height: 2),
