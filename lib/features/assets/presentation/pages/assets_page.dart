@@ -628,11 +628,13 @@ class _AssetsPageState extends State<AssetsPage>
         symbol: '¥');
   }
 
-  /// 代充进度入口：关联券包与不关联券包的独立转卖都在这里续确认收款。
+  /// 代充进度入口：只显示尚未完成的代充单；全部完成时本行不展示，
+  /// 已完成记录仍可在「代充进度」详情页（及权益页入口）查看。
   Widget _benefitOrdersRow(Store store) {
-    final orders = store.benefitSaleOrders;
-    final pending =
-        orders.where((o) => !store.isBenefitSaleOrderDone(o.id)).length;
+    final pending = store.benefitSaleOrders
+        .where((o) => !store.isBenefitSaleOrderDone(o.id))
+        .length;
+    if (pending <= 0) return const SizedBox.shrink();
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -648,10 +650,8 @@ class _AssetsPageState extends State<AssetsPage>
               child: Text(tr('代充进度'),
                   style: TextStyle(fontSize: 14, color: pal.label)),
             ),
-            Text(pending > 0 ? '$pending 单进行中' : '${orders.length} 单',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: pending > 0 ? pal.orange : pal.tertiary)),
+            Text('$pending 单进行中',
+                style: TextStyle(fontSize: 12, color: pal.orange)),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right, size: 16, color: pal.tertiary),
           ],
