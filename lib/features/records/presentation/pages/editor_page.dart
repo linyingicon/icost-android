@@ -589,57 +589,37 @@ class _EditorPageState extends State<EditorPage> {
                 ],
               ),
             ),
+          // 换汇预估与优惠 / 手续费 / 往返差额合为一条紧凑提示：
+          // 金额与收支统计口径完全不变，费用仍由独立账单计入。
           if (cross && _amount > 0)
             Builder(builder: (_) {
               final base = store.baseCurrency();
               final fx = store.convert(received, _toCur, base) -
                   store.convert(_amount, _currency, base);
-              if (fx.abs() < 0.01) return const SizedBox.shrink();
-              final loss = fx < 0;
-              return Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                      color: (loss ? pal.red : pal.green)
-                          .withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(7)),
-                  child: Text(
-                    '预计换汇${loss ? '损失' : '收益'} '
-                    '${symbolOf(base)}${fmtMoney(fx.abs())}'
-                    '，保存后计入汇兑损益（不重复扣余额）',
-                    style: TextStyle(
-                        fontSize: 10.5,
-                        color: loss ? pal.red : pal.green),
-                  ),
-                ),
-              );
-            }),
-          // 含费用明细：把优惠 / 手续费与含费用净损益合成一条展示，
-          // 便于在保存前核对（704.28 这类转出金额本身不含这两笔）；
-          // 金额与收支统计口径不变，费用仍由独立账单计入。
-          if (cross && _amount > 0 && (_fee > 0 || _discount > 0))
-            Builder(builder: (_) {
-              final base = store.baseCurrency();
+              final hasFee = _fee > 0 || _discount > 0;
+              if (!hasFee && fx.abs() < 0.01 && roundTrip == null) {
+                return const SizedBox.shrink();
+              }
+              final hide = store.state.hideAmounts;
               final feeBase =
                   _fee > 0 ? store.convert(_fee, _currency, base) : 0.0;
               final discBase =
                   _discount > 0 ? store.convert(_discount, _currency, base) : 0.0;
-              final fx = store.convert(received, _toCur, base) -
-                  store.convert(_amount, _currency, base);
               final netPnl = fx -
                   (_feeSide == 'from' ? feeBase : 0) +
                   (_discountSide == 'from' ? discBase : 0);
-              final parts = <String>[
+              final positive = hasFee ? netPnl >= 0 : fx >= 0;
+              final mainValue = hide
+                  ? '****'
+                  : hasFee
+                      ? '${positive ? '+' : '-'}${symbolOf(base)}${fmtMoney(netPnl.abs())}'
+                      : '${symbolOf(base)}${fmtMoney(fx.abs())}';
+              final detailParts = <String>[
                 if (_discount > 0) '优惠 ${fmtMoney(_discount)} $_currency',
                 if (_fee > 0) '手续费 ${fmtMoney(_fee)} $_currency',
+                if (roundTrip != null)
+                  '往返${roundTrip.diff >= 0 ? '多' : '少'} ¥${fmtMoney(roundTrip.diff.abs())}',
               ];
-              final hide = store.state.hideAmounts;
-              final netText = hide
-                  ? '****'
-                  : '${netPnl >= 0 ? '+' : '-'}${symbolOf(base)}${fmtMoney(netPnl.abs())}';
               return Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Container(
@@ -650,9 +630,42 @@ class _EditorPageState extends State<EditorPage> {
                     color: pal.blueSoft,
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Text(
-                    '含费用明细：${parts.join(' · ')} → 含费用净损益 $netText',
-                    style: TextStyle(fontSize: 10.5, color: pal.tint),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              hasFee
+                                  ? '含费用净损益'
+                                  : '预计换汇${fx < 0 ? '损失' : '收益'}',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: pal.tint),
+                            ),
+                          ),
+                          Text(
+                            mainValue,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: positive ? pal.green : pal.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (detailParts.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            hide ? '****' : detailParts.join(' · '),
+                            style:
+                                TextStyle(fontSize: 10, color: pal.secondary),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               );
@@ -668,26 +681,6 @@ class _EditorPageState extends State<EditorPage> {
                   Text('1 CNY = ${savedTripOutRate.toStringAsFixed(4)} HKD',
                       style: TextStyle(fontSize: 11, color: pal.tint)),
                 ],
-              ),
-            ),
-          if (roundTrip != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                    color: pal.surfaceAlt,
-                    borderRadius: BorderRadius.circular(7)),
-                child: Text(
-                  '往返预估${roundTrip.fromSaved ? '（沿用已保存汇率）' : ''}：去程${roundTrip.multi ? ' ${roundTrip.outbounds.length} 笔合计' : ''}投入 ¥${fmtMoney(roundTrip.spentCny)}'
-                  ' → 本次到账 ¥${fmtMoney(roundTrip.receivedCny)}，'
-                  '${roundTrip.diff >= 0 ? '多' : '少'} ¥${fmtMoney(roundTrip.diff.abs())}'
-                  '（${roundTrip.diffPct.abs().toStringAsFixed(2)}%）',
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      color: roundTrip.diff >= 0 ? pal.red : pal.green),
-                ),
               ),
             ),
           Text(
