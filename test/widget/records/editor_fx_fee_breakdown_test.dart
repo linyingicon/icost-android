@@ -63,6 +63,11 @@ void main() {
     expect(find.textContaining('保存后计入汇兑损益'), findsNothing);
     expect(find.textContaining('往返预估'), findsNothing);
     expect(find.textContaining('含费用明细：'), findsNothing);
+    // 汇率行与「恢复按汇率」已精简掉
+    expect(find.text('恢复按汇率'), findsNothing);
+    expect(find.textContaining('1 HKD ='), findsNothing);
+    expect(find.text('参考汇率'), findsNothing);
+    expect(find.text('已存整体汇率'), findsNothing);
     expect(tester.takeException(), isNull, reason: '390px 下不应溢出');
   });
 

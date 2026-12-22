@@ -112,7 +112,7 @@ void main() {
     expect(updated.toAmount!.toDouble(), closeTo(10900, 0.01));
   });
 
-  testWidgets('记账页手动填到账金额后展示实际汇率与参考汇率', (t) async {
+  testWidgets('记账页手动填到账金额后显示到账金额且不展示汇率行', (t) async {
     final c = _c();
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1.0;
@@ -157,8 +157,9 @@ void main() {
     await t.pumpAndSettle(const Duration(milliseconds: 250));
 
     expect(find.text('跨境支付通'), findsWidgets);
-    expect(find.text('实际汇率'), findsOneWidget);
-    expect(find.text('1 CNY = 1.0800 HKD'), findsOneWidget);
-    expect(find.text('参考汇率'), findsOneWidget);
+    expect(find.textContaining('10,800.00'), findsWidgets);
+    expect(find.text('恢复按汇率'), findsNothing);
+    expect(find.text('实际汇率'), findsNothing);
+    expect(find.text('参考汇率'), findsNothing);
   });
 }

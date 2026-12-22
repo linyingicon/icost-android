@@ -458,14 +458,8 @@ class _EditorPageState extends State<EditorPage> {
         (from.type == 'fund' || from.type == 'credit') &&
         toRegion == 'cn';
     if (!mainlandToHk && !hkToMainland) return const SizedBox.shrink();
-    final savedTripOutRate = store.savedCrossBorderTripRate();
     final cross = _currency != _toCur;
     final received = _shownToAmount;
-    final refRate = store.convert(1, _currency, _toCur);
-    final actualRate = _shownRate;
-    final showRefRate = mainlandToHk &&
-        _toAmount != null &&
-        (actualRate - refRate).abs() > 0.00005;
     // 回程（香港→内地）预览：与之前的去程配对，估算人民币往返损益
     CrossBorderRoundTrip? roundTrip;
     if (hkToMainland && _currency == 'HKD' && _toCur == 'CNY' && _amount > 0) {
@@ -511,18 +505,6 @@ class _EditorPageState extends State<EditorPage> {
                       style: TextStyle(fontSize: 9.5, color: pal.tint)),
                 ),
               ],
-              const Spacer(),
-              if (_toAmount != null)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _toAmount = null),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Text(tr('恢复按汇率'),
-                        style: TextStyle(fontSize: 11, color: pal.tint)),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -558,37 +540,6 @@ class _EditorPageState extends State<EditorPage> {
               ),
             ),
           ),
-          if (cross)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(
-                children: [
-                  Text(mainlandToHk && _toAmount != null ? '实际汇率' : '汇率',
-                      style: TextStyle(fontSize: 12, color: pal.secondary)),
-                  const Spacer(),
-                  Text(
-                      '1 $_currency = ${actualRate.toStringAsFixed(4)} $_toCur',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: mainlandToHk && _toAmount != null
-                              ? pal.tint
-                              : pal.secondary)),
-                ],
-              ),
-            ),
-          if (showRefRate)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Row(
-                children: [
-                  Text(tr('参考汇率'),
-                      style: TextStyle(fontSize: 11, color: pal.tertiary)),
-                  const Spacer(),
-                  Text('1 $_currency = ${refRate.toStringAsFixed(4)} $_toCur',
-                      style: TextStyle(fontSize: 11, color: pal.tertiary)),
-                ],
-              ),
-            ),
           // 换汇预估与优惠 / 手续费 / 往返差额合为一条紧凑提示：
           // 金额与收支统计口径完全不变，费用仍由独立账单计入。
           if (cross && _amount > 0)
@@ -670,19 +621,6 @@ class _EditorPageState extends State<EditorPage> {
                 ),
               );
             }),
-          if (mainlandToHk && savedTripOutRate > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Row(
-                children: [
-                  Text(tr('已存整体汇率'),
-                      style: TextStyle(fontSize: 11, color: pal.tint)),
-                  const Spacer(),
-                  Text('1 CNY = ${savedTripOutRate.toStringAsFixed(4)} HKD',
-                      style: TextStyle(fontSize: 11, color: pal.tint)),
-                ],
-              ),
-            ),
           Text(
               mainlandToHk
                   ? '按银行汇率成交，点「到账」填实际到账金额，自动算实际汇率。'

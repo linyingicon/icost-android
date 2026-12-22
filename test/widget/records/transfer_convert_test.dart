@@ -81,7 +81,7 @@ void main() {
     expect(find.text('HKD ${fmtMoney(auto)}'), findsWidgets,
         reason: '应显示按汇率折算的到账金额');
     expect(find.text('1 CNY = ${(auto / 10000).toStringAsFixed(4)} HKD'),
-        findsOneWidget);
+        findsNothing);
 
     await _saveKey(t);
     final rec = c.store!.state.records.first;
@@ -123,7 +123,7 @@ void main() {
     await t.pumpAndSettle(const Duration(milliseconds: 300));
 
     expect(find.text('HKD 11,000.00'), findsWidgets);
-    expect(find.text('恢复按汇率'), findsOneWidget);
+    expect(find.text('恢复按汇率'), findsNothing);
 
     await _saveKey(t);
     final rec = c.store!.state.records.first;
@@ -154,7 +154,7 @@ void main() {
     expect(find.text('到账换算'), findsOneWidget);
     expect(find.text('CNY ${fmtMoney(auto)}'), findsWidgets);
     expect(find.text('1 HKD = ${(auto / 10000).toStringAsFixed(4)} CNY'),
-        findsOneWidget);
+        findsNothing);
 
     // 手动改成银行实际到账 10500 人民币
     await t.tap(find.text('到账'));
@@ -222,7 +222,7 @@ void main() {
     expect(find.text('到账换算'), findsOneWidget);
     expect(find.text('HKD 1,000.00'), findsWidgets, reason: '转出金额应按港币展示');
     expect(find.text('1 HKD = ${(auto / 1000).toStringAsFixed(4)} CNY'),
-        findsOneWidget);
+        findsNothing);
 
     await _saveKey(t);
     final rec = c.store!.state.records.first;
