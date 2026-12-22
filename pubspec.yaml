@@ -49,6 +49,7 @@ dependencies:
   web: ^1.1.2
   liquid_glass_widgets: ^1.25.2
   sqflite_sqlcipher: ^3.4.1
+  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:

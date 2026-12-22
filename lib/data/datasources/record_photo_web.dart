@@ -8,6 +8,11 @@ class RecordPhotoService {
   /// 与 IO 端保持同构：null 表示取消或成功，非空为失败原因。
   static String? lastError;
 
+  /// Web 端选图由浏览器授权，无需运行时申请。
+  static Future<bool> ensurePermission(ImageSource source) async => true;
+
+  static Future<void> openSettings() async {}
+
   /// 选图并保存。用户取消或任何异常都返回 null，不向上抛。
   static Future<String?> pickAndSave(ImageSource source) async {
     lastError = null;

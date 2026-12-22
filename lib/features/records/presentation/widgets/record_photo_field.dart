@@ -106,6 +106,23 @@ Future<void> showRecordPhotoMenu(
     if (!context.mounted) return;
     final source =
         picked == _kPickCamera ? ImageSource.camera : ImageSource.gallery;
+    // 先主动申请运行时权限：Android 13+ 只声明不申请会直接黑屏。
+    if (!await RecordPhotoService.ensurePermission(source)) {
+      final denyError = RecordPhotoService.lastError;
+      if (denyError != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(denyError),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () => RecordPhotoService.openSettings(),
+            ),
+          ),
+        );
+      }
+      return;
+    }
     final path = await RecordPhotoService.pickAndSave(source);
     if (path != null) {
       onChanged(path);

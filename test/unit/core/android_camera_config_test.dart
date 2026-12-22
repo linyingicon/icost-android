@@ -20,6 +20,16 @@ void main() {
       );
     });
 
+    test('声明 Android 13+ 相册读取权限', () {
+      final text = manifest.readAsStringSync();
+      expect(
+        text.contains('android.permission.READ_MEDIA_IMAGES'),
+        isTrue,
+        reason: 'HyperOS 等 ROM 相册选图也需要 READ_MEDIA_IMAGES',
+      );
+      expect(text.contains('android.permission.READ_EXTERNAL_STORAGE'), isTrue);
+    });
+
     test('相机不是必备硬件', () {
       final text = manifest.readAsStringSync();
       expect(
