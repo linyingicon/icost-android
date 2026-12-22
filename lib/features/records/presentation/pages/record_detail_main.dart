@@ -6,8 +6,15 @@ part of 'record_detail_page.dart';
 class RecordDetailPage extends StatefulWidget {
   final AppController controller;
   final String recordId;
+
+  /// 从列表点进来时带上原记录：历史脏数据可能缺 id 或未进索引，
+  /// 此时仍应打开这条账单，而不是提示「账单不存在」。
+  final Record? initialRecord;
   const RecordDetailPage(
-      {super.key, required this.controller, required this.recordId});
+      {super.key,
+      required this.controller,
+      required this.recordId,
+      this.initialRecord});
 
   @override
   State<RecordDetailPage> createState() => _RecordDetailPageState();
@@ -16,7 +23,17 @@ class RecordDetailPage extends StatefulWidget {
 class _RecordDetailPageState extends State<RecordDetailPage> {
   Store get store => widget.controller.store!;
 
-  Record? get rec => store.index.byId[widget.recordId];
+  Record? get rec {
+    final indexed = store.index.byId[widget.recordId];
+    if (indexed != null) return indexed;
+    final initial = widget.initialRecord;
+    if (initial != null && initial.id == widget.recordId) return initial;
+    // 索引与原始列表不一致时兜底扫描一次，避免「列表能看到、详情查不到」。
+    for (final r in store.state.records) {
+      if (r.id.isNotEmpty && r.id == widget.recordId) return r;
+    }
+    return null;
+  }
 
   void _toast(String msg, {bool? ok}) => showAppToast(context, msg, ok: ok);
 

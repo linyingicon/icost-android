@@ -2287,9 +2287,19 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
   }
 
   Future<void> _openDetail(Store store, Record r) async {
+    // 历史脏数据可能漏写 id：列表能显示但按 id 查不到详情。
+    // 点开时现场补齐（幂等），保证详情随后能按新 id 正常定位。
+    if (r.id.isEmpty) {
+      store.repairMissingRecordIds();
+      widget.controller.commit();
+    }
+    final id = r.id;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) =>
-          RecordDetailPage(controller: widget.controller, recordId: r.id),
+      builder: (_) => RecordDetailPage(
+        controller: widget.controller,
+        recordId: id,
+        initialRecord: r,
+      ),
     ));
     if (mounted) setState(() {});
   }
