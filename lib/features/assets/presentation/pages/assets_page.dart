@@ -1006,19 +1006,26 @@ class _AssetsPageState extends State<AssetsPage>
         ? ''
         : '已用 ${(usage.used / usage.limit * 100).round()}%';
     final dueHint = creditDueHint(a.dueDay.toInt());
+    // 资产页列表行空间有限：精简账单/还款文案，让「尾号 · 应还 · 还款日」单行显示。
+    final compactDue = dueHint == '今天还款'
+        ? '今天'
+        : dueHint.replaceFirstMapped(RegExp(r'(\d+) 天后还款'), (m) => '${m[1]}天');
     final st = store.creditStatement(a);
     String subText;
     if (st != null) {
       final stSym = symbolOf(st.currency);
       if (st.amount > 0) {
-        subText = '本期应还 $stSym${fmtMoney(st.amount)}'
-            '${dueHint.isNotEmpty ? ' · $dueHint' : ''}';
+        subText = '应还 $stSym${fmtMoney(st.amount)}'
+            '${compactDue.isNotEmpty ? ' · $compactDue' : ''}'
+            '${st.unbilled > 0 ? ' · 未出 $stSym${fmtMoney(st.unbilled)}' : ''}';
+      } else if (st.unbilled > 0) {
+        // 已还清但有未出账消费：右侧 ¥0.00 已表达还清，副标题优先完整显示未出账金额。
+        subText = '未出账 $stSym${fmtMoney(st.unbilled)}';
       } else {
-        subText = '本期已还清'
-            '${st.unbilled > 0 ? ' · 未出账 $stSym${fmtMoney(st.unbilled)}' : ''}';
+        subText = '已还清';
       }
-    } else if (dueHint.isNotEmpty) {
-      subText = dueHint;
+    } else if (compactDue.isNotEmpty) {
+      subText = compactDue;
     } else if (total > 0) {
       subText =
           '${usage!.multi ? '共用额度' : '额度'} $symbol${fmtMoney(total)}${pctText.isEmpty ? '' : ' · $pctText'}';
@@ -1070,24 +1077,38 @@ class _AssetsPageState extends State<AssetsPage>
                   children: [
                     _accountNameLine(a),
                     const SizedBox(height: 2),
-                    Text(
-                      subText,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: pal.secondary),
-                    ),
-                    if (total > 0) ...[
-                      const SizedBox(height: 7),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: ratio,
-                          minHeight: 3,
-                          backgroundColor: pal.bg,
-                          valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            subText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(fontSize: 10.5, color: pal.secondary),
+                          ),
                         ),
-                      ),
-                    ],
+                        // 短进度条并入副标题同一排，行高由 3 行减为 2 行；
+                        // 副标题保留最多两行，避免窄屏下尾号/应还/未出账被截断。
+                        if (total > 0) ...[
+                          const SizedBox(width: 5),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: SizedBox(
+                              width: 26,
+                              height: 3,
+                              child: LinearProgressIndicator(
+                                value: ratio,
+                                minHeight: 3,
+                                backgroundColor: pal.bg,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(barColor),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),

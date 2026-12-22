@@ -1009,6 +1009,47 @@ class AccountDetailPageState extends State<AccountDetailPage> {
               ],
             ),
           ),
+          // 信用卡账期信息：本期应还 / 还款倒计时 / 未出账（下一期），
+          // 让「当前欠款」之外的待还与未出账消费在详情页一眼可见。
+          if (isCredit)
+            Builder(builder: (_) {
+              final st = store.creditStatement(acc, currency: code);
+              if (st == null || (st.amount <= 0 && st.unbilled <= 0)) {
+                return const SizedBox.shrink();
+              }
+              final stSym = symbolOf(st.currency);
+              final hint = creditDueHint(acc.dueDay.toInt());
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: pal.surfaceAlt,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (st.amount > 0)
+                        Text(
+                          '本期应还 ${hide ? '****' : '$stSym${fmtMoney(st.amount)}'}'
+                          '${hint.isNotEmpty ? ' · $hint' : ''}',
+                          style: TextStyle(
+                              fontSize: 11.5, color: pal.secondary, height: 1.5),
+                        ),
+                      if (st.unbilled > 0)
+                        Text(
+                          '未出账 ${hide ? '****' : '$stSym${fmtMoney(st.unbilled)}'}（下一期）',
+                          style: TextStyle(
+                              fontSize: 11.5, color: pal.secondary, height: 1.5),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
           if (subParts.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(subParts.join(' · '),

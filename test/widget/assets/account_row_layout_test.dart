@@ -91,4 +91,72 @@ void main() {
     expect(tester.takeException(), isNull,
         reason: '390px 宽度下账户行不应出现布局溢出');
   });
+
+  testWidgets('信用账户：副标题精简且未出账完整可见，进度条并入同排',
+      (tester) async {
+    _size(tester);
+    final d = jsonDecode(File('assets/sample_state.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final today = DateTime.now();
+    final dateKey =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    d['records'] = [
+      {
+        'id': 'r_unbilled',
+        'type': 'expense',
+        'amount': 25206.67,
+        'currency': 'CNY',
+        'catId': 'food',
+        'accountId': 'c4',
+        'note': '账单日后消费',
+        'date': '${dateKey}T10:00',
+        'ledger': '默认账本',
+      },
+    ];
+    d['accounts'] = [
+      {
+        'id': 'c1',
+        'name': '建设银行信用卡 (3748)',
+        'type': 'credit',
+        'currency': 'CNY',
+        'balance': -3161.04,
+        'limit': 16000,
+        'dueDay': 16,
+        'billDay': 5,
+      },
+      {
+        'id': 'c4',
+        'name': '浙商银行信用卡 (9059)',
+        'type': 'credit',
+        'currency': 'CNY',
+        'balance': -25206.67,
+        'limit': 42000,
+        'dueDay': 16,
+        'billDay': 5,
+      },
+    ];
+    final c = AppController();
+    c.replaceState(IcostState.fromJson(d));
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: AssetsPage(controller: c))),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    // 精简文案：不再出现「本期应还 / 本期已还清 / N 天后还款」
+    expect(find.textContaining('本期应还'), findsNothing);
+    expect(find.textContaining('本期已还清'), findsNothing);
+    expect(find.textContaining('天后还款'), findsNothing);
+    expect(find.textContaining('应还 ¥3,161.04'), findsOneWidget);
+
+    // 已还清但有未出账时，副标题完整展示未出账金额，最多两行不省略；
+    // 短进度条并入副标题同一排。
+    final unbilled = find.textContaining('尾号 9059 · 未出账 ¥25,206.67');
+    expect(unbilled, findsOneWidget);
+    expect(tester.widget<Text>(unbilled).maxLines, 2);
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+
+    expect(tester.takeException(), isNull,
+        reason: '390px 宽度下账户行不应出现布局溢出');
+  });
 }
