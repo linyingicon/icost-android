@@ -848,8 +848,8 @@ class _AssetsPageState extends State<AssetsPage>
   static final RegExp _cardTail4 = RegExp(r'[（(]\s*(\d{4})\s*[）)]$');
 
   /// 把账户名拆成「主体 + 尾号」：既兼容模型自动追加的 cardSuffix，
-  /// 也兼容用户直接把尾号写进名称的情况。资产页用尾号胶囊单独排版，
-  /// 避免长名称折行、尾号被省略号吃掉。
+  /// 也兼容用户直接把尾号写进名称的情况。资产页标题只留主体名，
+  /// 尾号由 [_accountSubText] 放进副标题，避免名称行出现额外标签。
   (String, String) _splitAccountName(Account a) {
     final suffix = a.cardSuffix;
     if (suffix.isNotEmpty) {
@@ -863,39 +863,24 @@ class _AssetsPageState extends State<AssetsPage>
     return (a.displayName, '');
   }
 
-  /// 各分组账户行共用的标题：单行主体名 + 浅灰尾号胶囊。
+  /// 各分组账户行共用的标题：只显示单行主体名，尾号放到副标题里，
+  /// 避免账户名右侧出现多余的灰底小标签。
   Widget _accountNameLine(Account a) {
-    final (base, tail) = _splitAccountName(a);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            base,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w500, color: pal.label),
-          ),
-        ),
-        if (tail.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: pal.bg,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              tail,
-              style: TextStyle(
-                  fontSize: 10,
-                  color: pal.tertiary,
-                  fontFeatures: const [FontFeature.tabularFigures()]),
-            ),
-          ),
-        ],
-      ],
+    final (base, _) = _splitAccountName(a);
+    return Text(
+      base,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+          fontSize: 14, fontWeight: FontWeight.w500, color: pal.label),
     );
+  }
+
+  /// 副标题前缀带上 4 位尾号（如「尾号 2862 · 本期应还 …」），
+  /// 无尾号时原样返回。
+  String _accountSubText(Account a, String sub) {
+    final (_, tail) = _splitAccountName(a);
+    return tail.isEmpty ? sub : '尾号 $tail · $sub';
   }
 
   Widget _accRow(Store store, Account a,
@@ -937,11 +922,14 @@ class _AssetsPageState extends State<AssetsPage>
                     _accountNameLine(a),
                     const SizedBox(height: 2),
                     Text(
-                      subOverride ??
-                          (due != null
-                              ? '${_assetTypeLabel(a.type)} · 到期 $due'
-                              : _assetTypeLabel(a.type)),
-                      maxLines: 1,
+                      _accountSubText(
+                        a,
+                        subOverride ??
+                            (due != null
+                                ? '${_assetTypeLabel(a.type)} · 到期 $due'
+                                : _assetTypeLabel(a.type)),
+                      ),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 10.5,
@@ -1019,7 +1007,7 @@ class _AssetsPageState extends State<AssetsPage>
         : '已用 ${(usage.used / usage.limit * 100).round()}%';
     final dueHint = creditDueHint(a.dueDay.toInt());
     final st = store.creditStatement(a);
-    final String subText;
+    String subText;
     if (st != null) {
       final stSym = symbolOf(st.currency);
       if (st.amount > 0) {
@@ -1037,6 +1025,7 @@ class _AssetsPageState extends State<AssetsPage>
     } else {
       subText = '未设置账单日';
     }
+    subText = _accountSubText(a, subText);
     final avail = (usage?.available ?? 0).toDouble();
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final barColor =
@@ -1083,7 +1072,7 @@ class _AssetsPageState extends State<AssetsPage>
                     const SizedBox(height: 2),
                     Text(
                       subText,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 10.5, color: pal.secondary),
                     ),

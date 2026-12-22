@@ -62,7 +62,7 @@ void _size(WidgetTester t) {
 }
 
 void main() {
-  testWidgets('资产页账户行：长名单行 + 尾号胶囊、零欠款中性灰、已用占比无溢出',
+  testWidgets('资产页账户行：长名单行 + 尾号进副标题、零欠款中性灰、已用占比无溢出',
       (tester) async {
     _size(tester);
     await tester.pumpWidget(
@@ -70,13 +70,14 @@ void main() {
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
-    // 名称主体不再把尾号包进折行的文本里
+    // 名称主体只留账户名，尾号放到副标题，不再有灰底尾号标签
     expect(find.text('建设银行信用卡'), findsOneWidget);
     expect(find.text('中信银行(国际)信用卡 人民币'), findsOneWidget);
     expect(find.text('招商银行储蓄卡'), findsOneWidget);
-    expect(find.text('0095'), findsOneWidget);
-    expect(find.text('3748'), findsOneWidget);
-    expect(find.text('8821'), findsOneWidget);
+    expect(find.text('0095'), findsNothing);
+    expect(find.textContaining('尾号 0095'), findsOneWidget);
+    expect(find.textContaining('尾号 3748'), findsOneWidget);
+    expect(find.textContaining('尾号 8821'), findsOneWidget);
 
     // 零欠款不再渲染成红色 -¥0.00
     expect(find.text('-¥0.00'), findsNothing);
