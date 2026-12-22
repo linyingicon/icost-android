@@ -617,6 +617,46 @@ class _EditorPageState extends State<EditorPage> {
                 ),
               );
             }),
+          // 含费用明细：把优惠 / 手续费与含费用净损益合成一条展示，
+          // 便于在保存前核对（704.28 这类转出金额本身不含这两笔）；
+          // 金额与收支统计口径不变，费用仍由独立账单计入。
+          if (cross && _amount > 0 && (_fee > 0 || _discount > 0))
+            Builder(builder: (_) {
+              final base = store.baseCurrency();
+              final feeBase =
+                  _fee > 0 ? store.convert(_fee, _currency, base) : 0.0;
+              final discBase =
+                  _discount > 0 ? store.convert(_discount, _currency, base) : 0.0;
+              final fx = store.convert(received, _toCur, base) -
+                  store.convert(_amount, _currency, base);
+              final netPnl = fx -
+                  (_feeSide == 'from' ? feeBase : 0) +
+                  (_discountSide == 'from' ? discBase : 0);
+              final parts = <String>[
+                if (_discount > 0) '优惠 ${fmtMoney(_discount)} $_currency',
+                if (_fee > 0) '手续费 ${fmtMoney(_fee)} $_currency',
+              ];
+              final hide = store.state.hideAmounts;
+              final netText = hide
+                  ? '****'
+                  : '${netPnl >= 0 ? '+' : '-'}${symbolOf(base)}${fmtMoney(netPnl.abs())}';
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: pal.blueSoft,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '含费用明细：${parts.join(' · ')} → 含费用净损益 $netText',
+                    style: TextStyle(fontSize: 10.5, color: pal.tint),
+                  ),
+                ),
+              );
+            }),
           if (mainlandToHk && savedTripOutRate > 0)
             Padding(
               padding: const EdgeInsets.only(top: 3),
