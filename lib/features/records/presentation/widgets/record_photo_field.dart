@@ -56,7 +56,10 @@ Future<void> showRecordPhotoMenu(
   ValueChanged<String?> onChanged,
 ) async {
   final has = value != null && value.isNotEmpty;
-  final picked = await showModalBottomSheet<bool?>(
+  // 弹层 return 的是 String 动作标记（gallery/camera/remove），泛型必须是 String?。
+  // 曾误写为 bool?，pop 时 String 无法赋给 bool? 抛类型异常，导致菜单关不掉、
+  // 后续选图流程中断（真机表现为黑屏/无反应），且静态分析抓不到（pop 的 result 是 Object?）。
+  final picked = await showModalBottomSheet<String?>(
     context: context,
     backgroundColor: pal.surface,
     shape: const RoundedRectangleBorder(
