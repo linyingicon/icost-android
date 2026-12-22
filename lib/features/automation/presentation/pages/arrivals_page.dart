@@ -437,9 +437,16 @@ class _ArrivalsPageState extends State<ArrivalsPage> {
                           borderRadius: BorderRadius.circular(3)),
                     ),
                     const SizedBox(width: 6),
-                    Text(_subtitle(it),
-                        style: TextStyle(fontSize: 11.5, color: pal.secondary)),
-                    const Spacer(),
+                    // 账户名拼接可能很长（转账：转出卡 → 转入卡），必须留
+                    // Expanded + 省略号，否则会冲出卡片右侧；到账提示固定右侧不压缩。
+                    Expanded(
+                      child: Text(_subtitle(it),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              TextStyle(fontSize: 11.5, color: pal.secondary)),
+                    ),
+                    const SizedBox(width: 6),
                     Text(dueText,
                         style: TextStyle(
                             fontSize: 11.5,

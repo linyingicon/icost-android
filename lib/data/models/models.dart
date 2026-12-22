@@ -528,6 +528,17 @@ class AppSettings {
   }
 
   bool chartCardOn(String key) => chartCards[key] != false;
+
+  /// 账单页按日折叠状态：存已折叠的日期 key（YYYY-MM-DD）。
+  /// 老数据无该键时为空集合（默认全展开），不影响历史数据。
+  List<String> get billsCollapsedDays {
+    final v = raw['billsCollapsedDays'];
+    if (v is List) return v.whereType<String>().toList();
+    return const <String>[];
+  }
+
+  set billsCollapsedDays(List<String> days) => raw['billsCollapsedDays'] = days;
+
   bool get categoryBudgetEnabled => raw['categoryBudgetEnabled'] == true;
   bool get autoRateEnabled => raw['autoRateEnabled'] != false;
   int get weekStart =>

@@ -73,6 +73,20 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
   final PageController _sumPageCtl = PageController();
   final Set<String> _collapsedDays = <String>{};
 
+  /// 折叠状态持久化：写入 settings.raw 并 commit 落盘；读取时兼容老数据。
+  void _restoreCollapsedDays() {
+    _collapsedDays
+      ..clear()
+      ..addAll(widget.controller.store?.state.settings.billsCollapsedDays ??
+          const <String>[]);
+  }
+
+  void _persistCollapsedDays() {
+    widget.controller.store?.state.settings.billsCollapsedDays =
+        _collapsedDays.toList();
+    widget.controller.commit();
+  }
+
   // 多选删除：长按任一账单或点右上角「多选」进入
   bool _selectMode = false;
   final Set<String> _selected = <String>{};
@@ -101,6 +115,7 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
   @override
   void initState() {
     super.initState();
+    _restoreCollapsedDays();
     widget.controller.addListener(_refresh);
   }
 
@@ -1679,13 +1694,16 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          onTap: () => setState(() {
-            if (folded) {
-              _collapsedDays.remove(day);
-            } else {
-              _collapsedDays.add(day);
-            }
-          }),
+          onTap: () {
+            setState(() {
+              if (folded) {
+                _collapsedDays.remove(day);
+              } else {
+                _collapsedDays.add(day);
+              }
+            });
+            _persistCollapsedDays();
+          },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 16, 4, 10),
             child: Row(
