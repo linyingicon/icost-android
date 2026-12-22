@@ -6,6 +6,7 @@ import 'package:youshu_app/features/automation/domain/usecases/automation.dart';
 import 'package:youshu_app/data/models/models.dart';
 import 'package:youshu_app/data/datasources/store.dart';
 import 'package:youshu_app/shared/widgets/common.dart';
+import 'package:youshu_app/shared/widgets/account_name_text.dart';
 import 'package:youshu_app/features/aa/presentation/pages/aa_page.dart';
 import 'package:youshu_app/features/accounts/presentation/widgets/account_picker.dart';
 import 'package:youshu_app/features/automation/presentation/pages/claim_setup.dart';

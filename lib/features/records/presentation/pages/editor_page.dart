@@ -314,15 +314,6 @@ class _EditorPageState extends State<EditorPage> {
   /// 界面显示的到账金额：手动填写优先（银行实际到账），否则自动折算。
   double get _shownToAmount => _toAmount ?? _autoToAmount;
 
-  /// 1 单位转出币种能换多少到账币种。
-  double get _shownRate {
-    final base = _convertBase;
-    if (base <= 0) {
-      return widget.controller.store?.convert(1, _currency, _toCur) ?? 1;
-    }
-    return _shownToAmount / base;
-  }
-
   /// 预计到账日期晚于记账日才视为延迟到账
   bool get _isDelayedTransfer {
     final at = _transferExpectedAt;

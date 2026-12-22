@@ -99,10 +99,10 @@ Future<String?> showAccountPicker(
                           lastGroup = label;
                         }
                       }
-                      widgets.add(_AccountPickTile(
+                      widgets.add(AccountPickTile(
                         title: AccountNameText(
                           account: r.account,
-                          style: _pickerNameStyle,
+                          style: pickerAccountNameStyle,
                         ),
                         subtitle: r.subtitle,
                         leading: r.leading,
@@ -140,11 +140,11 @@ Future<String?> showAccountPicker(
                             padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
                             children: [
                               if (allowNone && q.isEmpty)
-                                _AccountPickTile(
+                                AccountPickTile(
                                   title: Text(noneLabel,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: _pickerNameStyle),
+                                      style: pickerAccountNameStyle),
                                   subtitle: noneSub,
                                   leading: Container(
                                     width: 42,
@@ -248,13 +248,15 @@ class _AccountRow {
 }
 
 /// 选择器账户名的统一样式（与「不选择账户」行共用）。
-final TextStyle _pickerNameStyle = TextStyle(
+final TextStyle pickerAccountNameStyle = TextStyle(
     fontSize: 14.5,
     fontWeight: FontWeight.w600,
     height: 1.25,
     color: pal.label);
 
-class _AccountPickTile extends StatelessWidget {
+/// 全 App 账户选择弹层共用的账户行：图标 + 名称/尾号 + 副标题/金额 + 圆形对勾。
+/// 详情页原地改账户弹层与 [showAccountPicker] 共用此组件，保证视觉统一。
+class AccountPickTile extends StatelessWidget {
   /// 名称区：银行卡用 [AccountNameText]，尾号单独排版保证不被省略。
   final Widget title;
   final String? subtitle;
@@ -263,8 +265,9 @@ class _AccountPickTile extends StatelessWidget {
   final bool hidden;
   final bool selected;
   final VoidCallback onTap;
+  final bool showTopDivider;
 
-  const _AccountPickTile({
+  const AccountPickTile({
     required this.title,
     required this.leading,
     required this.selected,
@@ -272,13 +275,19 @@ class _AccountPickTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.hidden = false,
+    this.showTopDivider = false,
   });
 
   @override
   Widget build(BuildContext context) {
     // 行内容在弹层生命周期内不变：隔离重绘，搜索/键盘弹出时不连带重绘每行。
     return RepaintBoundary(
-      child: Padding(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showTopDivider)
+            Container(height: 0.5, color: pal.separator),
+          Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
@@ -383,6 +392,8 @@ class _AccountPickTile extends StatelessWidget {
             ),
           ),
         ),
+          ),
+        ],
       ),
     );
   }

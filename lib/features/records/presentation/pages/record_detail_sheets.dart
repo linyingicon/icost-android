@@ -235,9 +235,11 @@ class _AccountSheetState extends State<_AccountSheet> {
       ..sort((a, b) => a.name.compareTo(b.name));
   }
 
+  bool get _canDone =>
+      !_isTransfer || (_accId.isNotEmpty && _toId.isNotEmpty && _accId != _toId);
+
   void _done() {
-    if (_isTransfer && (_accId.isEmpty || _toId.isEmpty || _accId == _toId))
-      return;
+    if (!_canDone) return;
     Navigator.pop(context, {'accountId': _accId, 'toAccountId': _toId});
   }
 
@@ -259,7 +261,27 @@ class _AccountSheetState extends State<_AccountSheet> {
                         fontWeight: FontWeight.w600,
                         color: pal.label)),
                 const Spacer(),
-                TextButton(onPressed: _done, child: Text(tr('完成'))),
+                Container(
+                  decoration: BoxDecoration(
+                    color: _canDone
+                        ? pal.tint.withValues(alpha: 0.12)
+                        : pal.surfaceAlt,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: TextButton(
+                    onPressed: _canDone ? _done : null,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(tr('完成'),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _canDone ? pal.tint : pal.tertiary)),
+                  ),
+                ),
               ],
             ),
           ),
@@ -270,22 +292,36 @@ class _AccountSheetState extends State<_AccountSheet> {
                 children: [
                   Expanded(
                       child: _segChip(
-                          0, '出账：${store.account(_accId)?.displayName ?? '无'}')),
+                          0, '出账', store.account(_accId)?.displayName ?? '无')),
                   const SizedBox(width: 8),
                   Expanded(
                       child: _segChip(
-                          1, '入账：${store.account(_toId)?.displayName ?? '无'}')),
+                          1, '入账', store.account(_toId)?.displayName ?? '无')),
                 ],
               ),
             ),
           Flexible(
             child: ListView(
               shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
               children: [
                 if (!assetsOn)
-                  pickRow(
-                    icon: Icons.wallet_outlined,
-                    title: '不选择账户',
+                  AccountPickTile(
+                    title: Text('不选择账户',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: pickerAccountNameStyle),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: pal.surfaceAlt,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.wallet_outlined,
+                          size: 20, color: pal.secondary),
+                    ),
                     selected: _currentId().isEmpty,
                     onTap: () {
                       setState(() {
@@ -304,24 +340,31 @@ class _AccountSheetState extends State<_AccountSheet> {
                     child: Text(tr('还没有可用账户，请先在「资产」中添加账户'),
                         style: TextStyle(fontSize: 13, color: pal.secondary)),
                   ),
-                for (final a in list)
-                  pickRow(
-                    iconChild: accountTypeIcon(a.type, a.icon, size: 36),
-                    title: a.displayName,
-                    sub:
-                        '${accountTypeLabel(a.type)} · ${a.subs.isEmpty ? '' : a.subs.first.code} ${fmtMoney(store.accTotalIn(a))}',
-                    selected: _currentId() == a.id,
-                    onTap: () {
-                      setState(() {
-                        if (_isTransfer && _seg == 1) {
-                          _toId = a.id;
-                        } else {
-                          _accId = a.id;
-                        }
-                      });
-                      if (!_isTransfer) _done();
-                    },
-                  ),
+                for (var i = 0; i < list.length; i++)
+                  Builder(builder: (_) {
+                    final a = list[i];
+                    return AccountPickTile(
+                      leading: accountTypeIcon(a.type, a.icon, size: 36),
+                      title: AccountNameText(
+                        account: a,
+                        style: pickerAccountNameStyle.copyWith(fontSize: 14),
+                      ),
+                      subtitle:
+                          '${accountTypeLabel(a.type)} · ${a.subs.isEmpty ? '' : a.subs.first.code} ${fmtMoney(store.accTotalIn(a))}',
+                      selected: _currentId() == a.id,
+                      showTopDivider: !assetsOn || i > 0,
+                      onTap: () {
+                        setState(() {
+                          if (_isTransfer && _seg == 1) {
+                            _toId = a.id;
+                          } else {
+                            _accId = a.id;
+                          }
+                        });
+                        if (!_isTransfer) _done();
+                      },
+                    );
+                  }),
               ],
             ),
           ),
@@ -332,25 +375,42 @@ class _AccountSheetState extends State<_AccountSheet> {
 
   String _currentId() => _isTransfer && _seg == 1 ? _toId : _accId;
 
-  Widget _segChip(int seg, String label) {
+  /// 转账出账 / 入账双标签：上下两行分别显示「出账/入账」与账户名，
+  /// 避免把「出账：」前缀和长银行名挤在同一行里被省略号截断。
+  Widget _segChip(int seg, String label, String accountName) {
     final on = _seg == seg;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _seg = seg),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
-          color: on ? pal.tint.withValues(alpha: 0.12) : pal.surfaceAlt,
+          color: on ? pal.tint.withValues(alpha: 0.10) : pal.surfaceAlt,
           borderRadius: BorderRadius.circular(10),
-          border: on ? Border.all(color: pal.tint, width: 1.2) : null,
+          border: on
+              ? Border.all(color: pal.tint.withValues(alpha: 0.32), width: 1)
+              : null,
         ),
-        child: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 12,
-                color: on ? pal.tint : pal.secondary,
-                fontWeight: on ? FontWeight.w600 : FontWeight.normal)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: on ? pal.tint : pal.tertiary)),
+            const SizedBox(height: 2),
+            Text(accountName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    color: on ? pal.tint : pal.secondary,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.normal)),
+          ],
+        ),
       ),
     );
   }
