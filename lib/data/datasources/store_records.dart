@@ -138,7 +138,7 @@ extension StoreRecords on Store {
         rec['transferExpectedAt'] = expected;
       }
     }
-    // 收支延迟到账：记账时不动账户余额，到账登记后才扣/加
+    // 收支延迟到账：支出记账即扣原卡，收入到账才加；
     // settlementAccountId 为空时回退到记账账户
     if ((type == 'expense' || type == 'income') &&
         input['pendingSettlement'] == true) {
@@ -155,6 +155,10 @@ extension StoreRecords on Store {
         rec['settlementCurrency'] =
             '${input['settlementCurrency'] ?? rec['currency'] ?? ''}';
         rec['settlementArrivedAmount'] = 0;
+        if (type == 'expense') {
+          // 新语义已按全额扣原卡，标 settlementDebited 让一次性迁移跳过
+          rec['settlementDebited'] = true;
+        }
       }
     }
     if (input['extra'] is Map) {
@@ -381,10 +385,11 @@ extension StoreRecords on Store {
     markRecordsChanged();
     // 只做展示、不影响真实余额的记录（如股票当日盈亏）
     if (rec['noBalance'] == true) return;
-    // 收支延迟到账：余额变动额取「已到账金额」（未到账为 0 → 不动余额），
-    // 账户用到账账户。这样新增 / 编辑回退 / 分批到账的余额口径一致。
-    final isSettlement = rec['pendingSettlement'] == true &&
-        (rec['type'] == 'expense' || rec['type'] == 'income');
+    // 支出延迟到账：记账时即按原卡、原币全额扣余额，后续到账仅作确认留痕、
+    // 不重复扣款（到账/回款不一定回到原卡，欠款应先体现）。
+    // 收入延迟到账：仍按「已到账金额」、到账账户入账（钱到账才加）。
+    final isSettlement =
+        rec['pendingSettlement'] == true && rec['type'] == 'income';
     // 分批到账明细：每批可能进入不同账户，必须逐批落到各自账户。
     // 若一律按末次 settlementAccountId / toAccountId 整体加减，编辑、删除、
     // 取消待到账时会把 A 卡的金额从 B 卡扣回，导致余额与流水错乱。
@@ -986,11 +991,15 @@ extension StoreRecords on Store {
             '${input['settlementCurrency'] ?? next['currency'] ?? ''}';
         next.putIfAbsent('settlementArrivedAmount', () => 0);
         next.remove('settlementArrivedAt');
+        if (type == 'expense') {
+          next['settlementDebited'] = true;
+        }
       } else {
-        // 取消延迟到账：已到账部分固化为金额，账户同步为到账账户
+        // 取消延迟到账：支出已在记账时按全额扣原卡，保持金额与扣款卡不变，
+        // 仅清待到账标记；收入仍把已到账部分固化为金额并同步到账账户。
         final arrived =
             num.tryParse('${next['settlementArrivedAmount'] ?? 0}') ?? 0;
-        if (arrived > 0) {
+        if (arrived > 0 && type != 'expense') {
           next['amount'] = round2(arrived);
           next['accountId'] =
               '${next['settlementAccountId'] ?? next['accountId'] ?? ''}';

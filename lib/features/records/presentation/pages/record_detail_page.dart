@@ -19,5 +19,7 @@ import 'package:youshu_app/features/credit_cards/presentation/widgets/rc_bill_ac
 import 'package:youshu_app/features/records/presentation/widgets/record_face.dart';
 import 'package:youshu_app/features/records/presentation/widgets/record_photo_field.dart';
 
+import 'package:youshu_app/shared/widgets/lists/swipe_actions.dart';
+
 part 'record_detail_main.dart';
 part 'record_detail_sheets.dart';

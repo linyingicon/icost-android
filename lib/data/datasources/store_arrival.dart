@@ -282,6 +282,10 @@ extension StoreArrival on Store {
       }
       if (takeSrc <= 0 || takeArrival <= 0) return false;
       final hadBatches = r.arrivalBatches.isNotEmpty;
+      // 支出延迟到账采用「记账即扣原卡」：到账只做确认留痕，不再改动余额、
+      // 不改 accountId、也不生成汇兑损益从属账单（避免重复扣款）。
+      // 收入延迟到账仍按到账账户 / 到账币种实际入账。
+      final isExpense = '${raw['type']}' == 'expense';
       // 本次到账账户：优先本次选择，否则沿用上批，否则原账户
       var target = (accountId != null && account(accountId) != null)
           ? accountId
@@ -300,18 +304,20 @@ extension StoreArrival on Store {
             currency: arriveCur,
             sourceAmount: takeSrc);
         raw['settlementArrivedAmount'] = next;
-        _applySettlementBatch(raw, target, takeArrival, 1,
-            currency: arriveCur);
-        _addSettlementFxRecord(raw,
-            accountId: target,
-            sourceCurrency: srcCur,
-            sourceAmount: takeSrc,
-            arrivalCurrency: arriveCur,
-            arrivalAmount: takeArrival);
+        if (!isExpense) {
+          _applySettlementBatch(raw, target, takeArrival, 1,
+              currency: arriveCur);
+          _addSettlementFxRecord(raw,
+              accountId: target,
+              sourceCurrency: srcCur,
+              sourceAmount: takeSrc,
+              arrivalCurrency: arriveCur,
+              arrivalAmount: takeArrival);
+        }
       } else {
         // 首笔 / 老数据无明细：沿用原「回退旧额→应用新额」口径，
         // 保证一次性全额到账与既有行为完全一致
-        _apply(raw, -1);
+        if (!isExpense) _apply(raw, -1);
         raw['settlementAccountId'] = target;
         raw['settlementCurrency'] = arriveCur;
         _appendArrivalBatch(raw,
@@ -320,18 +326,21 @@ extension StoreArrival on Store {
             currency: arriveCur,
             sourceAmount: takeSrc);
         raw['settlementArrivedAmount'] = next;
-        _applySettlementBatch(raw, target, takeArrival, 1,
-            currency: arriveCur);
-        _addSettlementFxRecord(raw,
-            accountId: target,
-            sourceCurrency: srcCur,
-            sourceAmount: takeSrc,
-            arrivalCurrency: arriveCur,
-            arrivalAmount: takeArrival);
+        if (!isExpense) {
+          _applySettlementBatch(raw, target, takeArrival, 1,
+              currency: arriveCur);
+          _addSettlementFxRecord(raw,
+              accountId: target,
+              sourceCurrency: srcCur,
+              sourceAmount: takeSrc,
+              arrivalCurrency: arriveCur,
+              arrivalAmount: takeArrival);
+        }
       }
       if (done) {
-        // 完全到账：转到普通收支口径，accountId 同步为最后一批到账账户
-        raw['accountId'] = target;
+        // 完全到账：收入转到普通口径并同步 accountId；支出保留原扣款卡，
+        // 仅清待到账标记（余额已在记账时扣除）。
+        if (!isExpense) raw['accountId'] = target;
         raw['pendingSettlement'] = false;
         raw['settlementExpectedAt'] = '';
         raw['settlementArrivedAt'] = isoNow();
@@ -354,11 +363,16 @@ extension StoreArrival on Store {
       if (raw['pendingSettlement'] != true) return false;
       final arrived =
           num.tryParse('${raw['settlementArrivedAmount'] ?? 0}') ?? 0;
+      final isExpense = '${raw['type']}' == 'expense';
+      // 支出记账时已按全额扣原卡：回退全额后只重扣已到账额（未到账部分作废），
+      // 且保持原扣款卡不变；收入沿用原「回退→按已到账额入到账账户」口径。
       _apply(raw, -1);
+      raw['amount'] = round2(arrived);
       if (arrived > 0) {
-        raw['amount'] = round2(arrived);
-        raw['accountId'] =
-            '${raw['settlementAccountId'] ?? raw['accountId'] ?? ''}';
+        if (!isExpense) {
+          raw['accountId'] =
+              '${raw['settlementAccountId'] ?? raw['accountId'] ?? ''}';
+        }
         _apply(raw, 1);
       }
       raw['pendingSettlement'] = false;
@@ -434,17 +448,19 @@ extension StoreArrival on Store {
     for (final e in extras) {
       deleteRecord(e);
     }
-    // 回退主单余额：分批到过不同卡的，逐批退回各自到账账户；
-    // 老数据无明细时按末次到账账户整体回退（沿用原口径）
-    final batches = rec.arrivalBatches;
-    if (batches.isNotEmpty) {
-      for (final b in batches) {
-        final amt = num.tryParse('${b['amount'] ?? 0}') ?? 0;
-        if (amt <= 0) continue;
-        _applySettlementBatch(raw, '${b['accountId'] ?? ''}', amt, -1);
+    // 支出采用「记账即扣原卡」：到账只作确认、未动余额，撤销到账也无需回退。
+    // 收入按到账账户入账，撤销时逐批/按末次到账账户回退已入账余额。
+    if ('${raw['type']}' != 'expense') {
+      final batches = rec.arrivalBatches;
+      if (batches.isNotEmpty) {
+        for (final b in batches) {
+          final amt = num.tryParse('${b['amount'] ?? 0}') ?? 0;
+          if (amt <= 0) continue;
+          _applySettlementBatch(raw, '${b['accountId'] ?? ''}', amt, -1);
+        }
+      } else {
+        _apply(raw, -1);
       }
-    } else {
-      _apply(raw, -1);
     }
     final expected = _undoExpectedDate(raw);
     raw['pendingSettlement'] = true;

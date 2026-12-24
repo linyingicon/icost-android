@@ -28,6 +28,7 @@ void main() {
         'currency': 'CNY',
         'balance': 0,
       });
+      final before = s.account('cmb')!.balance;
       final rec = s.addRecord({
         'type': 'expense',
         'amount': 100,
@@ -39,7 +40,8 @@ void main() {
         'settlementExpectedAt': '2026-12-09',
         'settlementAccountId': acc.id,
       });
-      final before = s.account('cmb')!.balance;
+      // 支出延迟到账记账即扣原卡，不等到账
+      expect(s.account('cmb')!.balance, closeTo(before - 100, 0.001));
 
       expect(s.deleteAccount(acc.id, keepRecords: true), isNull);
       expect(rec.raw.containsKey('settlementAccountId'), isFalse,
@@ -47,7 +49,7 @@ void main() {
 
       expect(s.confirmSettlementArrival(rec.id), isTrue);
       expect(s.account('cmb')!.balance, closeTo(before - 100, 0.001),
-          reason: '钱必须进记账账户；引用悬空时 _apply 会静默跳过导致丢钱');
+          reason: '到账只确认不重复扣；原卡已扣的 100 不应因删账户而丢失');
     });
 
     test('删账户：报销到账卡引用一并摘掉', () {

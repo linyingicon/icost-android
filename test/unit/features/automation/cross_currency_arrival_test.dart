@@ -81,8 +81,8 @@ void main() {
     expect(fx.first.raw['arrivalExtra'], isTrue);
   });
 
-  test('收支延时到账跨币种：港币应付、人民币购汇支付，购汇更多记汇兑损失', () {
-    final cnyBefore = _sub(s, 'hsbc', 'CNY');
+  test('支出延时到账跨币种：记账即按原币扣原卡，到账只确认不重复扣、不计汇兑损益', () {
+    final hkdBefore = _sub(s, 'hsbc', 'HKD');
 
     final e = s.addRecord({
       'type': 'expense',
@@ -96,10 +96,10 @@ void main() {
       'settlementAccountId': 'hsbc',
       'settlementCurrency': 'HKD',
     });
-    // 未到账前不扣余额
-    expect(_sub(s, 'hsbc', 'CNY'), closeTo(cnyBefore, 0.01));
+    // 记账即按原币 HKD 扣原卡
+    expect(_sub(s, 'hsbc', 'HKD'), closeTo(hkdBefore - 10000, 0.01));
 
-    // 实际用 9200 CNY 购汇结清 10000 HKD（基准价值 9000 CNY）→ 损失 200
+    // 实际用 9200 CNY 购汇结清：只作确认留痕，不重复扣款、不生成汇兑损益
     final ok = s.confirmSettlementArrival(
       e.id,
       amount: 9200,
@@ -109,17 +109,14 @@ void main() {
     );
     expect(ok, isTrue);
 
-    expect(_sub(s, 'hsbc', 'CNY'), closeTo(cnyBefore - 9200, 0.01));
+    expect(_sub(s, 'hsbc', 'HKD'), closeTo(hkdBefore - 10000, 0.01));
     expect(e.raw['pendingSettlement'], isFalse);
 
     final fx = s.records
         .where((r) =>
             r.raw['fxPnl'] == true && r.companionOf == e.id)
         .toList();
-    expect(fx.length, 1);
-    expect(fx.first.type, 'expense');
-    expect(fx.first.amount, closeTo(9200 - hkd10kBase(), 0.01));
-    expect(fx.first.raw['noBalance'], isTrue);
+    expect(fx, isEmpty);
   });
 
   test('转账跨币种：实际到账少于参考折算时生成换汇损失，且不重复影响余额', () {

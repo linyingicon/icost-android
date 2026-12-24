@@ -25,19 +25,28 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterFragmentActivity() {
+    companion object {
+        /** 桌面小组件快捷记账动作回调（仅在 FlutterEngine 就绪时存在）。 */
+        @Volatile
+        private var widgetActionSink: ((String) -> Unit)? = null
+
+        /** 小组件点击快捷记账：App 已在前台则直接投递 Dart，否则返回 false 由调用方拉起 App。 */
+        fun deliverWidgetAction(action: String): Boolean {
+            val sink = widgetActionSink ?: return false
+            Handler(Looper.getMainLooper()).post { sink(action) }
+            return true
+        }
+    }
+
     // 通道名必须与 Dart 侧一致（Dart 用 applicationId 前缀 com.youshu.app）：
     // 不匹配会导致应用内更新与图片分享调用不到原生、静默失败。
     private val channel = "com.youshu.app/app_update"
     private val shareChannel = "com.youshu.app/share"
     private val secureKeyChannel = "com.youshu.app/secure_key"
     private val filePickChannel = "com.youshu.app/file_pick"
-    // v1.5.22 桌面小组件通道：updateWidget / consumeInitialAction / 回调 widgetAction
-    private val widgetChannelName = "com.youshu.app/widget"
+    private val widgetChannel = "com.youshu.app/widget"
     private val secureKeyAlias = "icost_data_key_wrap_v1"
     private var pendingFilePick: MethodChannel.Result? = null
-    private var widgetChannel: MethodChannel? = null
-    private var widgetBridgeReady: Boolean = false
-    private var pendingWidgetAction: String? = null
     private val filePickerLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val pending = pendingFilePick
@@ -71,8 +80,11 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result -> handleSecureKey(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filePickChannel)
             .setMethodCallHandler { call, result -> handleFilePick(call, result) }
-        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName).also {
-            it.setMethodCallHandler { call, result -> handleWidget(call, result) }
+        val widgetMethodChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannel)
+        widgetMethodChannel.setMethodCallHandler { call, result -> handleWidget(call, result) }
+        widgetActionSink = { action ->
+            widgetMethodChannel.invokeMethod("widgetAction", action)
         }
         // 微信授权通道（暂时停用）：
         // MethodChannel(flutterEngine.dartExecutor.binaryMessenger, wechatChannel)
@@ -174,62 +186,6 @@ class MainActivity : FlutterFragmentActivity() {
                 .build()
         )
         return gen.generateKey()
-    }
-
-    /**
-     * v1.5.22 桌面小组件 / 快捷方式回调：
-     * App 已在运行时点击小组件按钮或长按图标快捷方式，系统走 onNewIntent，
-     * 这里把动作（quick_expense / quick_income / finance_center）转交给 Dart。
-     * Dart 尚未初始化完成时先暂存，由 consumeInitialAction 取走。
-     */
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        val action = intent.getStringExtra(YoushuWidgetProvider.EXTRA_ACTION) ?: return
-        intent.removeExtra(YoushuWidgetProvider.EXTRA_ACTION)
-        dispatchWidgetAction(action)
-    }
-
-    private fun dispatchWidgetAction(action: String) {
-        val ch = widgetChannel
-        if (ch != null && widgetBridgeReady) {
-            ch.invokeMethod("widgetAction", action, object : MethodChannel.Result {
-                override fun success(result: Any?) {}
-                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {}
-                override fun notImplemented() {}
-            })
-        } else {
-            pendingWidgetAction = action
-        }
-    }
-
-    /** Dart 侧 HomeWidgetBridge 通道：写入小组件快照并刷新、消费启动时的挂起动作。 */
-    private fun handleWidget(call: MethodCall, result: MethodChannel.Result) {
-        try {
-            when (call.method) {
-                "updateWidget" -> {
-                    val args = call.arguments as? Map<*, *>
-                    if (args != null) {
-                        YoushuWidgetProvider.save(applicationContext, args)
-                        YoushuWidgetProvider.updateAll(applicationContext)
-                    }
-                    result.success(true)
-                }
-                "consumeInitialAction" -> {
-                    widgetBridgeReady = true
-                    val fromIntent = intent?.getStringExtra(YoushuWidgetProvider.EXTRA_ACTION)
-                    if (fromIntent != null) {
-                        intent.removeExtra(YoushuWidgetProvider.EXTRA_ACTION)
-                    }
-                    val action = pendingWidgetAction ?: fromIntent
-                    pendingWidgetAction = null
-                    result.success(action)
-                }
-                else -> result.notImplemented()
-            }
-        } catch (e: Exception) {
-            result.error("WIDGET_ERROR", e.message ?: e.javaClass.simpleName, null)
-        }
     }
 
     /**
@@ -434,6 +390,30 @@ class MainActivity : FlutterFragmentActivity() {
             pendingFilePick = null
             result.error("PICK_FAILED", e.message ?: "无法打开文件选择器", null)
         }
+    }
+
+    /** 桌面小组件数据桥：接收 Dart 推送的脱敏快照并刷新桌面，接收挂起的快捷记账动作。 */
+    private fun handleWidget(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "updateWidget" -> {
+                try {
+                    val data = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    YouShuWidgetProvider.saveSnapshot(this, data)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("WIDGET_ERROR", e.message, null)
+                }
+            }
+            "consumeInitialAction" -> {
+                result.success(YouShuWidgetProvider.consumePendingAction(this))
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    override fun onDestroy() {
+        widgetActionSink = null
+        super.onDestroy()
     }
 
 }

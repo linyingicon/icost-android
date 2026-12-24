@@ -2,4 +2,12 @@
 <resources>
     <!-- 深色模式启动屏背景：与 Flutter 深色主题 pal.bg (#000000) 一致 -->
     <color name="launch_background_color">#FF000000</color>
+    <!-- 桌面小组件（深色） -->
+    <color name="widget_card_bg">#1C1C1E</color>
+    <color name="widget_btn_bg">#2C2C2E</color>
+    <color name="widget_text_primary">#FFFFFF</color>
+    <color name="widget_text_secondary">#98989F</color>
+    <color name="widget_today">#FF6B6B</color>
+    <color name="widget_month">#FF922B</color>
+    <color name="widget_balance">#20C997</color>
 </resources>

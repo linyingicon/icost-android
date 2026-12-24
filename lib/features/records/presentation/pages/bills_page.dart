@@ -687,6 +687,7 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
       }
     }
     widget.controller.commit();
+    resetAllSwipes();
     if (!mounted) return;
     setState(() {
       _selectMode = failed.isNotEmpty;
@@ -2208,8 +2209,12 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
             okText: '删除',
           );
           if (ok != true) return;
-          store.deleteRecord(r.id);
+          if (!store.deleteRecord(r.id)) {
+            _toast('已封账账本中的账单不能删除', ok: false);
+            return;
+          }
           widget.controller.commit();
+          resetAllSwipes();
           if (mounted) setState(() {});
           _toast(isClaim ? '已删除，原账单已退回待报销' : '已删除，原账单已恢复未退款');
           return;
@@ -2220,8 +2225,12 @@ class _BillsPageState extends State<BillsPage> with VisibleTabMixin<BillsPage> {
             okText: '删除');
         if (ok != true) return;
         final raw = Map<String, dynamic>.from(r.raw);
-        store.deleteRecord(r.id);
+        if (!store.deleteRecord(r.id)) {
+          _toast('已封账账本中的账单不能删除', ok: false);
+          return;
+        }
         widget.controller.commit();
+        resetAllSwipes();
         if (mounted) setState(() {});
         _showUndo(purchaseHint == null ? '已删除' : '已删除，券包购买登记已解除', [raw]);
       },

@@ -1,79 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 有数桌面 4×2 小组件：今日支出 / 本月支出 / 账户余额 + 快捷记账入口。
+     隐私遮罩由 Dart 侧 HomeWidgetBridge 控制，开启时仅推送 ****，不传真实金额。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:paddingLeft="16dp"
-    android:paddingRight="16dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp">
+    android:padding="12dp"
+    android:background="@drawable/widget_card_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
         <TextView
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="有数 · 今日速览"
-            android:textColor="#111114"
-            android:textSize="13sp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_updated"
-            android:layout_width="wrap_content"
+            android:id="@+id/tv_privacy"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
             android:text=""
-            android:textColor="#8A8A93"
+            android:textColor="@color/widget_balance"
             android:textSize="10sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_privacy_badge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="隐私遮罩 · 仅显示 ****"
-        android:textColor="#1E8E4E"
-        android:textSize="10sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginTop="4dp">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="今日支出"
-                android:textColor="#8A8A93"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
-
             <TextView
-                android:id="@+id/widget_today_value"
-                android:layout_width="wrap_content"
+                android:id="@+id/tv_today"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:ellipsize="end"
                 android:text="****"
-                android:textColor="#D9363E"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_today"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
         </LinearLayout>
 
         <LinearLayout
@@ -81,24 +70,22 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="本月支出"
-                android:textColor="#8A8A93"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
-
             <TextView
-                android:id="@+id/widget_month_value"
-                android:layout_width="wrap_content"
+                android:id="@+id/tv_month"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:ellipsize="end"
                 android:text="****"
-                android:textColor="#D97706"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_month"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
         </LinearLayout>
 
         <LinearLayout
@@ -106,56 +93,55 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="账户余额"
-                android:textColor="#8A8A93"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
-
             <TextView
-                android:id="@+id/widget_balance_value"
-                android:layout_width="wrap_content"
+                android:id="@+id/tv_balance"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:ellipsize="end"
                 android:text="****"
-                android:textColor="#2F6BFF"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_balance"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:layout_marginTop="6dp">
 
         <TextView
-            android:id="@+id/widget_btn_expense"
+            android:id="@+id/btn_expense"
             android:layout_width="0dp"
             android:layout_height="32dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_btn_expense"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/widget_btn_bg"
             android:text="记一笔支出"
-            android:textColor="#D9363E"
-            android:textSize="12sp"
+            android:textColor="@color/widget_today"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_btn_income"
+            android:id="@+id/btn_income"
             android:layout_width="0dp"
             android:layout_height="32dp"
-            android:layout_marginLeft="8dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_btn_income"
+            android:layout_marginStart="4dp"
             android:gravity="center"
+            android:background="@drawable/widget_btn_bg"
             android:text="记一笔收入"
-            android:textColor="#1E8E4E"
-            android:textSize="12sp"
+            android:textColor="@color/widget_balance"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

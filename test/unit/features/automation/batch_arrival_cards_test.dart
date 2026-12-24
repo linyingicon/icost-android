@@ -75,11 +75,10 @@ void main() {
     expect(Record(t.raw).arrivalBatches, isEmpty);
   });
 
-  test('收支延迟到账分批到不同卡：明细逐笔留痕、余额进各自卡、撤销逐批退回', () {
+  test('收支延迟到账分批到不同卡：记账即扣原卡、到账分批只留痕、撤销清留痕', () {
     final c = _c();
     final s = c.store!;
-    final beforeHsbc = cnyOf(s, 'hsbc');
-    final beforeAlipay = cnyOf(s, 'alipay');
+    final beforeCmb = cnyOf(s, 'cmb');
 
     final e = s.addRecord({
       'type': 'expense',
@@ -92,28 +91,29 @@ void main() {
       'settlementExpectedAt': '2026-12-20',
       'ledger': s.state.ledger,
     });
+    // 记账即扣原支出卡 900
+    expect(cnyOf(s, 'cmb'), closeTo(beforeCmb - 900, 0.001));
 
-    // 第一批支出到汇丰 300，第二批改到支付宝 600（支出 = 扣余额）
+    // 第一批支出到汇丰 300，第二批改到支付宝 600（只留痕，不重复扣）
     expect(s.confirmSettlementArrival(e.id, amount: 300, accountId: 'hsbc'),
         isTrue);
-    expect(cnyOf(s, 'hsbc'), closeTo(beforeHsbc - 300, 0.001));
+    expect(cnyOf(s, 'cmb'), closeTo(beforeCmb - 900, 0.001));
     expect(s.lastArrivalAccountId(e.id), 'hsbc');
 
     expect(s.confirmSettlementArrival(e.id, amount: 600, accountId: 'alipay'),
         isTrue);
-    expect(cnyOf(s, 'alipay'), closeTo(beforeAlipay - 600, 0.001));
+    expect(cnyOf(s, 'cmb'), closeTo(beforeCmb - 900, 0.001));
     expect(e.raw['pendingSettlement'], false);
-    expect('${e.raw['accountId']}', 'alipay');
+    expect('${e.raw['accountId']}', 'cmb');
 
     final batches = Record(e.raw).arrivalBatches;
     expect(batches.length, 2);
     expect(batches[0]['accountId'], 'hsbc');
     expect(batches[1]['accountId'], 'alipay');
 
-    // 撤销：300 加回汇丰、600 加回支付宝
+    // 撤销：只清留痕，原卡已扣余额不变
     expect(s.undoArrival(e.id, 'settlement'), isTrue);
-    expect(cnyOf(s, 'hsbc'), closeTo(beforeHsbc, 0.001));
-    expect(cnyOf(s, 'alipay'), closeTo(beforeAlipay, 0.001));
+    expect(cnyOf(s, 'cmb'), closeTo(beforeCmb - 900, 0.001));
     expect(Record(e.raw).arrivalBatches, isEmpty);
   });
 

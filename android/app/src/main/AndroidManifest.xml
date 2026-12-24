@@ -2,6 +2,12 @@
     <!-- WebDAV 同步、汇率更新都需要联网；Flutter 模板只在 debug/profile 里声明，release 必须补上 -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- 账单凭证拍照 / 相册选图（image_picker） -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <!-- 相机非必备硬件：无摄像头设备也应能安装并使用相册选图 -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- 每日记账提醒：通知权限（Android 13+）与开机后恢复定时任务 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -9,14 +15,6 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- 生物识别解锁（local_auth） -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-    <!-- 账单凭证照片：image_picker 在 Android 上相机与相册选图都依赖 CAMERA 声明，
-         缺失时两个入口都会静默失败或黑屏（Android 13+ 尤其明显）。 -->
-    <uses-permission android:name="android.permission.CAMERA"/>
-    <!-- Android 13+ 相册读取；Android 12 及以下回退到 READ_EXTERNAL_STORAGE -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32"/>
-    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="有数"
         android:name="${applicationName}"
@@ -45,24 +43,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- v1.5.22 长按应用图标快捷方式：记支出 / 记收入 / 财务中心 -->
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
         </activity>
-
-        <!-- v1.5.22 桌面小组件：今日支出 / 本月支出 / 账户余额 + 快捷记账按钮（仅主屏，不注册锁屏） -->
-        <receiver
-            android:name="com.icost.icost_flutter.YoushuWidgetProvider"
-            android:exported="true"
-            android:label="有数 · 今日速览">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/youshu_widget_info" />
-        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -79,6 +60,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- 桌面 4×2 小组件：今日速览 + 快捷记账（隐私遮罩由 Dart 侧控制） -->
+        <receiver
+            android:name=".YouShuWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.youshu.app.widget.BUTTON" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/you_shu_widget_info" />
+        </receiver>
 
         <!-- flutter_local_notifications：定时通知投递与开机恢复 -->
         <receiver

@@ -339,4 +339,53 @@ extension StoreMigration on Store {
     state.raw['debtSignFixed'] = true;
     return changed;
   }
+
+  /// 一次性迁移：旧版「延迟到账支出记账时不扣余额」改为「记账即扣原消费卡」后，
+  /// 把升级前遗留、仍处于待到账状态的支出补扣到原卡。
+  ///
+  /// - 只处理 `pendingSettlement == true && type == 'expense'` 且无
+  ///   `settlementDebited` 标记的旧记录；补扣后打标，保证幂等。
+  /// - 旧语义下已到账部分曾扣过余额，因此只补扣「未到账差额」到原卡原币，
+  ///   避免对已到账部分重复扣款。
+  /// - 复用 [_apply] 的账户币种 / 子账户换算口径，与正常记账完全一致。
+  /// - 必须在 `runAutoArrivals()` 之前执行：否则旧支出一旦被自动登记到账，
+  ///   `pendingSettlement` 清零，而新代码到账分支不再扣款，就会漏扣。
+  int backfillLegacySettlementDebits() {
+    var count = 0;
+    for (final r in records) {
+      final raw = r.raw;
+      if (raw['pendingSettlement'] != true || r.type != 'expense') continue;
+      if (raw['settlementDebited'] == true) continue;
+
+      final total = num.tryParse('${raw['amount'] ?? 0}') ?? 0;
+      var arrived = num.tryParse('${raw['settlementArrivedAmount'] ?? 0}') ?? 0;
+      // 老数据无 settlementArrivedAmount 时，从分批到账明细汇总已到账额
+      if (raw['settlementArrivedAmount'] == null &&
+          raw['arrivalBatches'] is List) {
+        arrived = 0;
+        for (final b in raw['arrivalBatches'] as List) {
+          if (b is Map) arrived += num.tryParse('${b['amount'] ?? 0}') ?? 0;
+        }
+      }
+      final remain = round2(total - arrived);
+      if (remain > 0) {
+        final acc = account('${raw['accountId'] ?? ''}');
+        if (acc != null) {
+          _apply(
+            <String, dynamic>{
+              'type': 'expense',
+              'amount': remain,
+              'currency': '${raw['currency'] ?? acc.currency}',
+              'accountId': '${raw['accountId']}',
+            },
+            1,
+          );
+        }
+      }
+      raw['settlementDebited'] = true;
+      count++;
+    }
+    if (count > 0) markRecordsChanged();
+    return count;
+  }
 }

@@ -5,4 +5,12 @@
     <color name="launch_background_color">#FFF2F2F7</color>
     <!-- 桌面启动图标背景（自适应图标）：青绿底，与图标折线一致 -->
     <color name="ic_launcher_background">#0CA678</color>
+    <!-- 桌面小组件（浅色） -->
+    <color name="widget_card_bg">#FFFFFF</color>
+    <color name="widget_btn_bg">#F2F2F7</color>
+    <color name="widget_text_primary">#1C1C1E</color>
+    <color name="widget_text_secondary">#8E8E93</color>
+    <color name="widget_today">#E03131</color>
+    <color name="widget_month">#E8590C</color>
+    <color name="widget_balance">#0CA678</color>
 </resources>

@@ -17,6 +17,7 @@ import 'package:youshu_app/shared/widgets/forms/keypad.dart';
 import 'package:youshu_app/features/benefits/presentation/pages/benefit_pages.dart';
 import 'package:youshu_app/features/records/presentation/widgets/record_photo_field.dart';
 import 'package:youshu_app/shared/localization/i18n.dart';
+import 'package:youshu_app/shared/widgets/lists/swipe_actions.dart';
 
 class EditorPage extends StatefulWidget {
   final AppController controller;
@@ -900,8 +901,12 @@ class _EditorPageState extends State<EditorPage> {
                     context, '删除这笔账单？', purchaseHint ?? '删除后不可恢复。',
                     okText: '删除');
                 if (ok == true && mounted) {
-                  widget.controller.store!.deleteRecord(widget.record!.id);
+                  if (!widget.controller.store!.deleteRecord(widget.record!.id)) {
+                    showAppToast(context, '已封账账本中的账单不能删除', ok: false);
+                    return;
+                  }
                   widget.controller.commit();
+                  resetAllSwipes();
                   Navigator.of(context).pop();
                 }
               },

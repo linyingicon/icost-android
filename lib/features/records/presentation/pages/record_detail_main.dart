@@ -20,18 +20,67 @@ class RecordDetailPage extends StatefulWidget {
   State<RecordDetailPage> createState() => _RecordDetailPageState();
 }
 
-class _RecordDetailPageState extends State<RecordDetailPage> {
+class _RecordDetailPageState extends State<RecordDetailPage> with RouteAware {
   Store get store => widget.controller.store!;
+
+  Route<dynamic>? _route;
+
+  /// 打开本详情时，这笔账单是否已经存在于 store。
+  /// 用于区分「历史脏数据未进索引」与「打开后被删除」：
+  /// 前者允许用 initialRecord 兜底展示，后者必须判定为已删除并自动关闭详情，
+  /// 否则从编辑页删除后返回时，旧的 initialRecord 会让详情一直留着不消失。
+  late final bool _existedInStoreAtOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.recordId;
+    _existedInStoreAtOpen = store.index.byId.containsKey(id) ||
+        store.state.records.any((r) => r.id == id);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      if (_route != null) swipeRouteObserver.unsubscribe(this);
+      _route = route;
+      if (route != null) swipeRouteObserver.subscribe(this, route);
+    }
+  }
+
+  /// 从本详情 push 出去的页面（如编辑页）删除账单后返回时，关闭本详情。
+  @override
+  void didPopNext() {
+    if (!mounted || rec != null) return;
+    // RouteObserver 通知发生在 Navigator._flushHistoryUpdates 期间，
+    // 此时直接 pop 会触发 _debugLocked；延迟到下一帧再关闭。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_route != null) swipeRouteObserver.unsubscribe(this);
+    _route = null;
+    super.dispose();
+  }
 
   Record? get rec {
     final indexed = store.index.byId[widget.recordId];
     if (indexed != null) return indexed;
-    final initial = widget.initialRecord;
-    if (initial != null && initial.id == widget.recordId) return initial;
     // 索引与原始列表不一致时兜底扫描一次，避免「列表能看到、详情查不到」。
     for (final r in store.state.records) {
       if (r.id.isNotEmpty && r.id == widget.recordId) return r;
     }
+    // 打开时存在、现在查不到 → 已被删除，不再回退 initialRecord。
+    if (_existedInStoreAtOpen) return null;
+    final initial = widget.initialRecord;
+    if (initial != null && initial.id == widget.recordId) return initial;
     return null;
   }
 
@@ -853,6 +902,13 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
   Widget build(BuildContext context) {
     final r = rec;
     if (r == null) {
+      // 账单已被删除（例如从「编辑」页删除后返回，或底层详情仍开着）：
+      // 自动关闭本详情层，避免停留在「账单不存在」页让用户误以为弹窗关不掉。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      });
       return IcosPage(
         title: '账单详情',
         children: [
@@ -1685,7 +1741,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     if (r.raw['rcCreditRecord'] == true) {
       final done = await deleteRcCreditBill(context,
           controller: widget.controller, credit: r);
-      if (done && mounted) Navigator.pop(context);
+      if (done && mounted) {
+        resetAllSwipes();
+        Navigator.pop(context);
+      }
       return;
     }
     if ((r.linkId ?? '').isNotEmpty) {
@@ -1697,8 +1756,12 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         okText: '删除',
       );
       if (ok != true) return;
-      store.deleteRecord(r.id);
+      if (!store.deleteRecord(r.id)) {
+        _toast('已封账账本中的账单不能删除', ok: false);
+        return;
+      }
       widget.controller.commit();
+      resetAllSwipes();
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -1707,8 +1770,12 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         context, '删除这笔账单？', purchaseHint ?? '删除后不可恢复；账户余额同步还原。',
         okText: '删除');
     if (ok != true) return;
-    store.deleteRecord(r.id);
+    if (!store.deleteRecord(r.id)) {
+      _toast('已封账账本中的账单不能删除', ok: false);
+      return;
+    }
     widget.controller.commit();
+    resetAllSwipes();
     if (mounted) Navigator.pop(context);
   }
 }

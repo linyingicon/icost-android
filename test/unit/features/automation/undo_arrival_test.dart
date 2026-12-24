@@ -17,7 +17,7 @@ void main() {
     store = Store(IcostState.fromJson(_fixture()));
   });
 
-  test('撤销收支延迟到账：余额回退、回到待入账、清除到账留痕', () {
+  test('撤销收支延迟到账：回到待入账、清除到账留痕，余额保持已扣', () {
     final before = store.account('alipay')!.subs.first.balance;
     store.addRecord({
       'type': 'expense',
@@ -31,13 +31,16 @@ void main() {
       'settlementAccountId': 'alipay',
     });
     final id = store.pendingSettlements().first.id;
+    expect(store.account('alipay')!.subs.first.balance,
+        closeTo(before - 100, 1e-9));
     expect(store.confirmSettlementArrival(id), isTrue);
     expect(store.account('alipay')!.subs.first.balance,
         closeTo(before - 100, 1e-9));
 
     expect(store.undoArrival(id, 'settlement'), isTrue);
-    expect(store.account('alipay')!.subs.first.balance, closeTo(before, 1e-9),
-        reason: '撤销后余额应回退');
+    expect(store.account('alipay')!.subs.first.balance,
+        closeTo(before - 100, 1e-9),
+        reason: '支出记账时已扣原卡，撤销到账只清留痕不回退余额');
     expect(store.pendingSettlements().any((r) => r.id == id), isTrue,
         reason: '应回到待入账列表');
     expect(store.completedArrivals().any((r) => r.id == id), isFalse,

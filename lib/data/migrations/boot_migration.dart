@@ -172,6 +172,16 @@ Map<String, dynamic> _migrateState(IcostState st) {
   // RC 余额校准
   safe(() => store.reconcileAllRcBalances());
 
+  // 延迟到账支出改为「记账即扣原卡」：把升级前遗留、当初未扣款的待到账支出
+  // 补扣到原卡。必须排在 runAutoArrivals() 之前，避免旧支出被自动登记到账后
+  // 漏扣。总开关 + 记录级 settlementDebited 标记双重保证幂等。
+  safe(() {
+    if (st.raw['legacySettlementExpenseDebited'] != true) {
+      store.backfillLegacySettlementDebits();
+      st.raw['legacySettlementExpenseDebited'] = true;
+    }
+  });
+
   // ---- 到期补记 ----
   var generated = 0;
   var autoArrived = 0;
